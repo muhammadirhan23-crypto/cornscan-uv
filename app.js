@@ -4,25 +4,51 @@ const KEY_HISTORY = "cornscan_uv_history_v1";
 const KEY_TESTS = "cornscan_tests_t1_t8";
 const KEY_ESP_IP = "cornscan_esp_ip";
 const KEY_SETTINGS = "cornscan_settings_v1";
-const API_BASE = "http://localhost:8000";
+const SUPABASE_URL = "https://jnzbtbjkkrgrcvrzviwp.supabase.co";
+const SUPABASE_KEY = "sb_publishable_GJ7ixUGXQokHzOcYz_SqPg_7FUHCIgG";
+
+function sbHeaders(extra = {}) {
+  return {
+    apikey: SUPABASE_KEY,
+    Authorization: `Bearer ${SUPABASE_KEY}`,
+    "Content-Type": "application/json",
+    ...extra,
+  };
+}
 
 async function syncHistoryFromBackend() {
   try {
-    const res = await fetch(`${API_BASE}/api/history`);
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/scans?select=*&order=id.desc&limit=100`, {
+      headers: sbHeaders(),
+    });
     if (!res.ok) return;
     const rows = await res.json();
     if (!Array.isArray(rows) || !rows.length) return;
     const local = getHistory();
     const byKey = new Map(local.map((x) => [`${x.id}|${x.timestamp}`, x]));
     const merged = rows.map((r) => {
-      const prev = byKey.get(`${r.id}|${r.timestamp}`);
-      return { ...r, thumb: prev?.thumb ?? null };
+      const prev = byKey.get(`${r.sample_id}|${r.timestamp}`);
+      return {
+        dbId: r.id,
+        id: r.sample_id,
+        timestamp: r.timestamp,
+        operator: r.operator,
+        source: r.source,
+        areaPct: r.area_pct,
+        spots: r.spots,
+        intensityMv: r.intensity_mv,
+        cvPct: r.cv_pct,
+        elisa: r.elisa,
+        status: r.status,
+        hsv: r.hsv,
+        thumb: prev?.thumb ?? null,
+      };
     });
     localStorage.setItem(KEY_HISTORY, JSON.stringify(merged.slice(0, 100)));
     renderDashboard();
     renderHistory();
   } catch {
-    // Backend lokal tidak aktif — tetap gunakan localStorage
+    // Offline — tetap gunakan localStorage
   }
 }
 
@@ -168,18 +194,19 @@ loginForm.addEventListener("submit", async (e) => {
   if (!username || !password) return showAuthMsg("Isi username dan kata sandi.");
 
   try {
-    const res = await fetch(`${API_BASE}/api/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
-    });
-    const data = await res.json();
-    if (!res.ok) return showAuthMsg(data.error || "Login gagal.");
-    showApp(data.user);
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/users?username=eq.${encodeURIComponent(username)}&select=username,password,name,role&limit=1`,
+      { headers: sbHeaders() }
+    );
+    if (!res.ok) throw new Error("supabase_unavailable");
+    const rows = await res.json();
+    if (!Array.isArray(rows) || !rows.length) return showAuthMsg("Username tidak ditemukan.");
+    if (rows[0].password !== password) return showAuthMsg("Kata sandi salah.");
+    showApp({ username: rows[0].username, name: rows[0].name, role: rows[0].role });
   } catch {
-    // Fallback lokal jika backend tidak aktif
+    // Fallback lokal jika offline / tabel users belum dibuat
     const found = getLocalUsers().find((u) => u.username === username && u.password === password);
-    if (!found) return showAuthMsg("Username atau kata sandi salah (mode lokal).");
+    if (!found) return showAuthMsg("Username atau kata sandi salah.");
     showApp({ username: found.username, name: found.name, role: found.role });
   }
 });
@@ -196,20 +223,20 @@ registerForm?.addEventListener("submit", async (e) => {
   if (password.length < 4) return showAuthMsg("Kata sandi minimal 4 karakter.");
 
   try {
-    const res = await fetch(`${API_BASE}/api/register`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/users`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, username, password, role }),
+      headers: sbHeaders({ Prefer: "return=representation" }),
+      body: JSON.stringify({ username, password, name: name || username, role }),
     });
-    const data = await res.json();
-    if (!res.ok) return showAuthMsg(data.error || "Pendaftaran gagal.");
+    if (res.status === 409) return showAuthMsg("Username sudah terdaftar.");
+    if (!res.ok) throw new Error("supabase_unavailable");
     showAuthMsg("Akun berhasil dibuat! Silakan masuk.", true);
     document.getElementById("loginUsername").value = username;
     document.getElementById("loginPin").value = "";
     registerForm.reset();
     setTimeout(() => setAuthMode("login"), 900);
   } catch {
-    // Fallback lokal jika backend tidak aktif
+    // Fallback lokal jika offline / tabel users belum dibuat
     const users = getLocalUsers();
     if (users.find((u) => u.username === username)) return showAuthMsg("Username sudah terdaftar.");
     users.push({ username, password, name: name || username, role });
@@ -569,19 +596,32 @@ function saveResultToHistory(res) {
   btnSaveResult.disabled = true;
   renderDashboard();
 
-  // Sinkronkan ke backend SQLite jika aktif
-  fetch(`${API_BASE}/api/history`, {
+  // Sinkronkan ke Supabase
+  fetch(`${SUPABASE_URL}/rest/v1/scans`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(res),
+    headers: sbHeaders({ Prefer: "return=representation" }),
+    body: JSON.stringify({
+      sample_id: res.id,
+      timestamp: res.timestamp,
+      operator: res.operator || "Tamu",
+      source: res.source || "Web App",
+      area_pct: res.areaPct,
+      spots: res.spots,
+      intensity_mv: res.intensityMv,
+      cv_pct: res.cvPct ?? null,
+      elisa: res.elisa ?? null,
+      status: res.status || "RENDAH",
+      hsv: res.hsv || "—",
+    }),
   })
     .then((r) => (r.ok ? r.json() : null))
-    .then((data) => {
-      if (data?.dbId) {
+    .then((rows) => {
+      const inserted = Array.isArray(rows) ? rows[0] : rows;
+      if (inserted?.id) {
         const cur = getHistory();
         const found = cur.find((x) => x.id === res.id && x.timestamp === res.timestamp);
         if (found) {
-          found.dbId = data.dbId;
+          found.dbId = inserted.id;
           localStorage.setItem(KEY_HISTORY, JSON.stringify(cur));
         }
       }
@@ -707,9 +747,9 @@ function renderHistory() {
       all[i].elisa = input.value === "" ? null : Number(input.value);
       localStorage.setItem(KEY_HISTORY, JSON.stringify(all));
       if (all[i].dbId) {
-        fetch(`${API_BASE}/api/history/${all[i].dbId}/elisa`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
+        fetch(`${SUPABASE_URL}/rest/v1/scans?id=eq.${all[i].dbId}`, {
+          method: "PATCH",
+          headers: sbHeaders(),
           body: JSON.stringify({ elisa: all[i].elisa }),
         }).catch(() => {});
       }
