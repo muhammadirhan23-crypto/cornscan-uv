@@ -133,14 +133,16 @@ if (btnSignupDemo) {
   });
 }
 
-btnLogout.addEventListener("click", () => {
+function handleLogout() {
   if (confirm("Keluar dan ganti operator?")) {
     localStorage.removeItem(KEY_USER);
     stopCamera();
     appShell.classList.add("hidden");
     loginScreen.classList.remove("hidden");
   }
-});
+}
+
+btnLogout?.addEventListener("click", handleLogout);
 
 // Auto restore session if present
 try {
@@ -756,7 +758,7 @@ btnSaveProfile?.addEventListener("click", () => {
 
 btnSettingsLogout?.addEventListener("click", () => {
   closeSettings();
-  btnLogout.click();
+  handleLogout();
 });
 
 [btnThemeLight, btnThemeDark].forEach((btn) => {
