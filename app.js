@@ -831,6 +831,119 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && infoModal && !infoModal.classList.contains("hidden")) closeInfo();
 });
 
+// --- INTERACTIVE WALKTHROUGH TOUR ---
+const TOUR_STEPS = [
+  {
+    tab: "tab-home",
+    selector: ".stats-grid",
+    title: "1. Beranda & Ringkasan",
+    desc: "Di sini Anda bisa melihat total sampel, rata-rata intensitas fluoresensi (mV), indikasi tinggi, dan jumlah uji ELISA.",
+  },
+  {
+    tab: "tab-scan",
+    selector: ".scanner-controls",
+    title: "2. Ambil Foto atau Data ESP32",
+    desc: "Isi ID sampel lalu pilih Kamera, Upload Foto jagung, atau tekan Tarik ESP32 / Demo ESP32 (3×).",
+  },
+  {
+    tab: "tab-scan",
+    selector: "#btnCapture",
+    title: "3. Scan & Analisis BGYF",
+    desc: "Setelah foto siap, tekan tombol ini untuk menghitung persentase area berpendar hijau-kuning, titik pendaran, dan status risiko.",
+  },
+  {
+    tab: "tab-history",
+    selector: "#tab-history .card",
+    title: "4. Riwayat & Korelasi ELISA",
+    desc: "Semua hasil tersimpan di tab Riwayat. Anda bisa memasukkan nilai uji lab ELISA (µg/kg) serta export CSV atau cetak laporan.",
+  },
+  {
+    tab: "tab-home",
+    selector: ".header-right",
+    title: "5. Tombol Info & Pengaturan",
+    desc: "Tekan ikon bulat (i) untuk membuka panduan/demo kapan saja, dan ikon (⚙️) untuk profil akun, mode gelap/terang, serta preferensi scan.",
+  },
+];
+
+const tourOverlay = document.getElementById("tourOverlay");
+const tourStepBadge = document.getElementById("tourStepBadge");
+const tourTitle = document.getElementById("tourTitle");
+const tourDesc = document.getElementById("tourDesc");
+const tourDots = document.getElementById("tourDots");
+const btnStartTour = document.getElementById("btnStartTour");
+const btnTourSkip = document.getElementById("btnTourSkip");
+const btnTourPrev = document.getElementById("btnTourPrev");
+const btnTourNext = document.getElementById("btnTourNext");
+
+let tourIndex = 0;
+let highlightedEl = null;
+
+function clearTourHighlight() {
+  if (highlightedEl) {
+    highlightedEl.classList.remove("tour-highlight");
+    highlightedEl = null;
+  }
+}
+
+function renderTourStep() {
+  const step = TOUR_STEPS[tourIndex];
+  if (!step) return endTour();
+
+  switchTab(step.tab);
+  clearTourHighlight();
+
+  tourStepBadge.textContent = `Langkah ${tourIndex + 1} / ${TOUR_STEPS.length}`;
+  tourTitle.textContent = step.title;
+  tourDesc.textContent = step.desc;
+  tourDots.innerHTML = TOUR_STEPS.map(
+    (_, i) => `<span class="tour-dot ${i === tourIndex ? "active" : ""}"></span>`
+  ).join("");
+
+  btnTourPrev.style.visibility = tourIndex === 0 ? "hidden" : "visible";
+  btnTourNext.textContent = tourIndex === TOUR_STEPS.length - 1 ? "Selesai ✓" : "Lanjut →";
+
+  setTimeout(() => {
+    const target = document.querySelector(step.selector);
+    if (target) {
+      target.classList.add("tour-highlight");
+      highlightedEl = target;
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, 60);
+}
+
+function startTour() {
+  closeInfo();
+  tourIndex = 0;
+  tourOverlay?.classList.remove("hidden");
+  renderTourStep();
+}
+
+function endTour() {
+  clearTourHighlight();
+  tourOverlay?.classList.add("hidden");
+}
+
+btnStartTour?.addEventListener("click", startTour);
+btnTourSkip?.addEventListener("click", endTour);
+btnTourPrev?.addEventListener("click", () => {
+  if (tourIndex > 0) {
+    tourIndex--;
+    renderTourStep();
+  }
+});
+btnTourNext?.addEventListener("click", () => {
+  if (tourIndex < TOUR_STEPS.length - 1) {
+    tourIndex++;
+    renderTourStep();
+  } else {
+    endTour();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && tourOverlay && !tourOverlay.classList.contains("hidden")) endTour();
+});
+
 // Apply saved theme & preferences on startup
 applySettings(getSettings());
 
