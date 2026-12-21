@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: cornscan-uv-backend
+    runtime: python
+    buildCommand: ""
+    startCommand: python backend/server.py
+    envVars:
+      - key: PORT
+        value: 8000
