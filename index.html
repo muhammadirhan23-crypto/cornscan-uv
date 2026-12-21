@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f14" />
+  <title>CornScan UV — Skrining Aflatoksin</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- LOGIN SCREEN (matches clean CORN-NIR mockup, no database) -->
+  <div id="loginScreen" class="login-screen">
+    <div class="login-inner">
+      <div class="login-brand">
+        <div class="logo-combo">
+          <span class="logo-corn">🌽</span>
+          <span class="logo-cam">📷</span>
+        </div>
+        <h1>CornScan UV</h1>
+        <p>Penilaian Kualitas Jagung • UV &amp; AI</p>
+      </div>
+
+      <div class="login-heading">
+        <h2>Masuk</h2>
+        <p>Silakan masuk ke akun Anda</p>
+      </div>
+
+      <form id="loginForm" class="login-form">
+        <div class="field">
+          <label for="loginUsername">Email atau ID Penguji</label>
+          <div class="input-icon-wrap">
+            <span class="input-ic">✉️</span>
+            <input type="text" id="loginUsername" value="irhan" placeholder="irhan atau nama@email.com" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="loginPin">Kata Sandi</label>
+          <div class="input-icon-wrap">
+            <span class="input-ic">🔒</span>
+            <input type="password" id="loginPin" placeholder="••••••••••" />
+            <button type="button" class="toggle-pw" id="btnTogglePw" aria-label="Tampilkan sandi">👁️</button>
+          </div>
+        </div>
+
+        <input type="hidden" id="loginRole" value="Operator / Mahasiswa" />
+
+        <div class="login-options">
+          <label class="remember-label">
+            <input type="checkbox" id="rememberMe" checked />
+            <span>Ingat saya</span>
+          </label>
+          <a href="#" class="forgot-link" id="btnForgot">Lupa kata sandi?</a>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-pill btn-full">
+          Masuk <span>→</span>
+        </button>
+      </form>
+
+      <div class="divider"><span>atau</span></div>
+
+      <button id="btnGuestLogin" class="btn btn-google btn-pill btn-full">
+        <span class="g-badge">G</span>
+        <span>Masuk dengan Google (Demo)</span>
+      </button>
+
+      <p class="signup-line">
+        Belum punya akun? <a href="#" id="btnSignupDemo">Daftar</a>
+      </p>
+      <p class="version-line">v1.2.0 • Mode Demo Lokal</p>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div class="app-shell hidden" id="appShell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon">🌽</div>
+        <div>
+          <h1>CornScan UV</h1>
+          <p class="subtitle" id="headerOperator">Operator: Tamu</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <span class="badge-conn offline" id="connBadge" title="Status koneksi ESP32">ESP32</span>
+        <button class="icon-btn" id="btnLogout" title="Ganti Operator / Logout">⎋</button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- TAB 1: BERANDA / DASHBOARD -->
+      <section id="tab-home" class="tab-panel active">
+        <div class="welcome-card">
+          <div>
+            <p class="welcome-label">Selamat datang,</p>
+            <h2 id="welcomeName">Tamu</h2>
+            <p class="welcome-role" id="welcomeRole">Mode Cepat</p>
+          </div>
+          <button class="btn btn-primary btn-sm" data-goto="tab-scan">Mulai Scan →</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Total Sampel</span>
+            <span class="stat-value" id="statTotal">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Rerata Intensitas</span>
+            <span class="stat-value" id="statAvgMv">0 <small>mV</small></span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Indikasi Tinggi</span>
+            <span class="stat-value danger-text" id="statHigh">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Uji ELISA</span>
+            <span class="stat-value accent-text" id="statElisa">0</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Distribusi Status Skrining</h3>
+          </div>
+          <div class="bar-chart">
+            <div class="bar-row">
+              <span class="bar-label">Rendah</span>
+              <div class="bar-track"><div class="bar-fill low" id="barLow" style="width: 0%"></div></div>
+              <span class="bar-count" id="cntLow">0</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Sedang</span>
+              <div class="bar-track"><div class="bar-fill mid" id="barMid" style="width: 0%"></div></div>
+              <span class="bar-count" id="cntMid">0</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Tinggi</span>
+              <div class="bar-track"><div class="bar-fill high" id="barHigh" style="width: 0%"></div></div>
+              <span class="bar-count" id="cntHigh">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Koneksi Perangkat (ESP32)</h3>
+            <span class="mono" id="espStatusText">Belum terhubung</span>
+          </div>
+          <p class="card-desc">
+            Sambungkan ke hotspot Wi-Fi ESP32 (<code>192.168.4.1</code>) atau gunakan simulasi untuk demo tanpa alat fisik.
+          </p>
+          <div class="btn-grid">
+            <button class="btn btn-secondary btn-sm" id="btnQuickSim">⚡ Simulasi 3× Ukur</button>
+            <button class="btn btn-secondary btn-sm" data-goto="tab-guide">⚙ Pengaturan IP</button>
+          </div>
+        </div>
+
+        <div class="disclaimer-banner">
+          <strong>Catatan CD-3:</strong> Hasil alat berupa respons fluoresensi relatif (skrining awal BGYF), bukan kadar aflatoksin pasti atau keputusan keamanan pakan sebelum divalidasi ELISA.
+        </div>
+      </section>
+
+      <!-- TAB 2: SCAN -->
+      <section id="tab-scan" class="tab-panel">
+        <div class="scanner-card">
+          <div class="viewport" id="viewport">
+            <video id="videoEl" playsinline autoplay muted></video>
+            <canvas id="overlayCanvas"></canvas>
+            <img id="previewImg" alt="Preview sampel jagung" />
+            <div class="scan-frame" id="scanFrame">
+              <div class="corner tl"></div>
+              <div class="corner tr"></div>
+              <div class="corner bl"></div>
+              <div class="corner br"></div>
+              <span class="frame-hint">Arahkan ke sampel jagung (UV 365 nm)</span>
+            </div>
+            <div class="empty-state" id="emptyState">
+              <div class="empty-icon">📷</div>
+              <p>Buka kamera, unggah foto, atau tarik data dari ESP32</p>
+            </div>
+          </div>
+
+          <div class="scanner-controls">
+            <div class="input-row">
+              <label for="sampleIdInput">ID Sampel</label>
+              <input type="text" id="sampleIdInput" value="JGG-001" placeholder="JGG-001" />
+            </div>
+
+            <div class="btn-grid">
+              <button class="btn btn-secondary" id="btnStartCam"><span>📷</span> Kamera</button>
+              <label class="btn btn-secondary file-btn">
+                <span>🖼️</span> Upload Foto
+                <input type="file" id="fileInput" accept="image/*" hidden />
+              </label>
+            </div>
+
+            <button class="btn btn-primary btn-full" id="btnCapture" disabled>
+              <span>🔍</span> Scan &amp; Analisis BGYF
+            </button>
+
+            <div class="btn-grid">
+              <button class="btn btn-secondary btn-sm" id="btnFetchEsp">📡 Tarik ESP32</button>
+              <button class="btn btn-secondary btn-sm" id="btnSimScan">⚡ Demo ESP32 (3×)</button>
+            </div>
+
+            <div class="toggle-row">
+              <label class="switch-label">
+                <input type="checkbox" id="toggleOverlay" checked />
+                <span>Tampilkan highlight pendaran hijau-kuning</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Sensitivitas Deteksi BGYF</h3>
+            <span id="threshValue" class="mono">Sedang</span>
+          </div>
+          <input type="range" id="sensitivitySlider" min="1" max="5" step="1" value="3" class="slider" />
+          <div class="slider-labels">
+            <span>Rendah</span><span>Sedang</span><span>Tinggi</span>
+          </div>
+        </div>
+
+        <!-- Repeatability 3x Card -->
+        <div class="card hidden" id="repeatCard">
+          <div class="card-header">
+            <h3>Pengukuran 3× (Sesuai CD-3)</h3>
+            <span class="status-pill status-low" id="cvBadge">CV: 0%</span>
+          </div>
+          <div class="repeat-grid" id="repeatList"></div>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <span class="metric-label">Rerata ΔV</span>
+              <span class="metric-value" id="repMean">0 mV</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Simpangan Baku</span>
+              <span class="metric-value" id="repSd">0 mV</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Result Card -->
+        <div class="card result-card hidden" id="resultCard">
+          <div class="card-header">
+            <h3>Hasil Skrining Awal</h3>
+            <span class="status-pill" id="resultStatus">—</span>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <span class="metric-label">Luas BGYF</span>
+              <span class="metric-value" id="resArea">0.00%</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Titik Pendaran</span>
+              <span class="metric-value" id="resSpots">0</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Intensitas Relatif</span>
+              <span class="metric-value" id="resIntensity">0 mV</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Rerata H/S/V</span>
+              <span class="metric-value small" id="resHsv">-</span>
+            </div>
+          </div>
+
+          <p class="result-note" id="resultNote"></p>
+
+          <div class="btn-grid">
+            <button class="btn btn-primary" id="btnSaveResult"><span>💾</span> Simpan Riwayat</button>
+            <button class="btn btn-secondary" id="btnResetScan"><span>↻</span> Scan Ulang</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: RIWAYAT & ELISA -->
+      <section id="tab-history" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h3>Korelasi Uji ELISA (T6)</h3>
+            <span class="mono" id="elisaStats">r = — | R² = —</span>
+          </div>
+          <p class="card-desc">
+            Isi nilai <strong>ELISA (µg/kg)</strong> pada riwayat sampel di bawah untuk menghitung korelasi otomatis terhadap respons alat (target awal <code>r ≥ 0.7</code>).
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Riwayat Pengukuran</h3>
+            <div class="header-actions">
+              <button class="btn btn-sm btn-secondary" id="btnExportCsv">⬇ CSV</button>
+              <button class="btn btn-sm btn-secondary" id="btnPrintReport">🖨 Cetak</button>
+              <button class="btn btn-sm btn-danger" id="btnClearHistory">Hapus</button>
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <input type="text" id="searchInput" placeholder="Cari ID sampel / operator..." />
+            <select id="filterStatus">
+              <option value="ALL">Semua</option>
+              <option value="RENDAH">Rendah</option>
+              <option value="SEDANG">Sedang</option>
+              <option value="TINGGI">Tinggi</option>
+            </select>
+          </div>
+
+          <div id="historyList" class="history-list">
+            <p class="muted-center">Belum ada data pengukuran tersimpan.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: UJI T1-T8 & PANDUAN -->
+      <section id="tab-guide" class="tab-panel">
+        <div class="card">
+          <h3>Pengaturan Koneksi ESP32 (Wi-Fi)</h3>
+          <p class="card-desc">Alamat endpoint JSON dari ESP32 DevKit V1 / ESP32-CAM:</p>
+          <div class="manual-form">
+            <input type="text" id="espIpInput" value="http://192.168.4.1/data" />
+            <button class="btn btn-primary btn-sm" id="btnSaveEspIp">Simpan Alamat IP</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Checklist Pengujian T1–T8</h3>
+            <span class="mono" id="testProgress">0/8</span>
+          </div>
+          <div id="testChecklist" class="checklist"></div>
+        </div>
+
+        <div class="card">
+          <h3>Input Manual Data ESP32</h3>
+          <div class="manual-form">
+            <input type="text" id="espSampleId" placeholder="ID Sampel (mis. JGG-ESP-01)" />
+            <input type="number" id="espDeltaV" placeholder="ΔV (mV), mis. 142.5" step="0.1" />
+            <button class="btn btn-secondary btn-full" id="btnSaveEsp">Simpan Data Manual</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Tentang Proyek (CD-3)</h3>
+          <p class="card-desc">
+            S1 Teknik Komputer, Fakultas Teknik Elektro, Universitas Telkom (2026). Batas SNI Pakan 2023: 40–50 µg/kg (ayam), 20–25 µg/kg (itik).
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Nav -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="tab-home">
+        <span class="nav-icon">🏠</span><span>Beranda</span>
+      </button>
+      <button class="nav-item" data-tab="tab-scan">
+        <span class="nav-icon">🔍</span><span>Scan</span>
+      </button>
+      <button class="nav-item" data-tab="tab-history">
+        <span class="nav-icon">📋</span><span>Riwayat</span>
+      </button>
+      <button class="nav-item" data-tab="tab-guide">
+        <span class="nav-icon">✅</span><span>Uji &amp; Alat</span>
+      </button>
+    </nav>
+  </div>
+
+  <canvas id="workCanvas" hidden></canvas>
+  <script src="app.js"></script>
+</body>
+</html>

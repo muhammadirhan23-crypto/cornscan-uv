@@ -1,0 +1,10 @@
+{
+  "name": "CornScan UV — Skrining Aflatoksin",
+  "short_name": "CornScan UV",
+  "description": "Aplikasi mobile skrining awal indikasi aflatoksin pada jagung menggunakan fluoresensi UV (BGYF).",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0f14",
+  "theme_color": "#0d1117",
+  "orientation": "portrait"
+}

@@ -1,0 +1,637 @@
+// Storage Keys (localStorage — tanpa database)
+const KEY_USER = "cornscan_user_v2";
+const KEY_HISTORY = "cornscan_uv_history_v1";
+const KEY_TESTS = "cornscan_tests_t1_t8";
+const KEY_ESP_IP = "cornscan_esp_ip";
+
+const TEST_ITEMS = [
+  { id: "T1", title: "T1: Fungsi komponen", desc: "LED, driver, penguat, LCD, tombol & limit switch" },
+  { id: "T2", title: "T2: Kebocoran cahaya", desc: "Selisih gelap vs terang ≤ 2% skala penuh (K-01)" },
+  { id: "T3", title: "T3: Respons & linearitas", desc: "Larutan kuinin naik monoton, R² ≥ 0,9" },
+  { id: "T4", title: "T4: Keterulangan", desc: "10× ukur sampel sama, CV ≤ 5% (K-06)" },
+  { id: "T5", title: "T5: Pembedaan sampel", desc: "Bandingkan beberapa sampel jagung independen" },
+  { id: "T6", title: "T6: Validasi ELISA", desc: "Korelasi nilai alat vs ELISA (target r ≥ 0,7)" },
+  { id: "T7", title: "T7: Pengaman UV", desc: "Tutup dibuka → S1/S2 matikan UV < 100 ms" },
+  { id: "T8", title: "T8: Waktu pemeriksaan", desc: "Sampel masuk hingga hasil tampil ≤ 5 menit (K-05)" },
+];
+
+// DOM Refs
+const loginScreen = document.getElementById("loginScreen");
+const appShell = document.getElementById("appShell");
+const loginForm = document.getElementById("loginForm");
+const btnGuestLogin = document.getElementById("btnGuestLogin");
+const btnLogout = document.getElementById("btnLogout");
+const headerOperator = document.getElementById("headerOperator");
+const welcomeName = document.getElementById("welcomeName");
+const welcomeRole = document.getElementById("welcomeRole");
+const connBadge = document.getElementById("connBadge");
+const espStatusText = document.getElementById("espStatusText");
+
+const videoEl = document.getElementById("videoEl");
+const previewImg = document.getElementById("previewImg");
+const overlayCanvas = document.getElementById("overlayCanvas");
+const workCanvas = document.getElementById("workCanvas");
+const scanFrame = document.getElementById("scanFrame");
+const emptyState = document.getElementById("emptyState");
+const sampleIdInput = document.getElementById("sampleIdInput");
+const btnStartCam = document.getElementById("btnStartCam");
+const fileInput = document.getElementById("fileInput");
+const btnCapture = document.getElementById("btnCapture");
+const btnFetchEsp = document.getElementById("btnFetchEsp");
+const btnSimScan = document.getElementById("btnSimScan");
+const btnQuickSim = document.getElementById("btnQuickSim");
+const toggleOverlay = document.getElementById("toggleOverlay");
+const sensitivitySlider = document.getElementById("sensitivitySlider");
+const threshValue = document.getElementById("threshValue");
+
+const repeatCard = document.getElementById("repeatCard");
+const repeatList = document.getElementById("repeatList");
+const cvBadge = document.getElementById("cvBadge");
+const repMean = document.getElementById("repMean");
+const repSd = document.getElementById("repSd");
+
+const resultCard = document.getElementById("resultCard");
+const resultStatus = document.getElementById("resultStatus");
+const resArea = document.getElementById("resArea");
+const resSpots = document.getElementById("resSpots");
+const resIntensity = document.getElementById("resIntensity");
+const resHsv = document.getElementById("resHsv");
+const resultNote = document.getElementById("resultNote");
+const btnSaveResult = document.getElementById("btnSaveResult");
+const btnResetScan = document.getElementById("btnResetScan");
+
+const historyList = document.getElementById("historyList");
+const searchInput = document.getElementById("searchInput");
+const filterStatus = document.getElementById("filterStatus");
+const elisaStats = document.getElementById("elisaStats");
+const btnExportCsv = document.getElementById("btnExportCsv");
+const btnPrintReport = document.getElementById("btnPrintReport");
+const btnClearHistory = document.getElementById("btnClearHistory");
+
+const espIpInput = document.getElementById("espIpInput");
+const btnSaveEspIp = document.getElementById("btnSaveEspIp");
+const testChecklist = document.getElementById("testChecklist");
+const testProgress = document.getElementById("testProgress");
+const espSampleId = document.getElementById("espSampleId");
+const espDeltaV = document.getElementById("espDeltaV");
+const btnSaveEsp = document.getElementById("btnSaveEsp");
+
+let mediaStream = null;
+let currentSource = null;
+let lastResult = null;
+let currentUser = null;
+
+// --- AUTH / LOGIN (NO DB) ---
+function showApp(user) {
+  currentUser = user;
+  localStorage.setItem(KEY_USER, JSON.stringify(user));
+  loginScreen.classList.add("hidden");
+  appShell.classList.remove("hidden");
+  headerOperator.textContent = `${user.name} • ${user.role}`;
+  welcomeName.textContent = user.name;
+  welcomeRole.textContent = user.role;
+  renderDashboard();
+  renderHistory();
+  renderChecklist();
+  espIpInput.value = localStorage.getItem(KEY_ESP_IP) || "http://192.168.4.1/data";
+}
+
+loginForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const raw = document.getElementById("loginUsername").value.trim();
+  const name = raw || "irhan";
+  const role = document.getElementById("loginRole")?.value || "Operator / Mahasiswa";
+  showApp({ name, role });
+});
+
+btnGuestLogin.addEventListener("click", () => {
+  showApp({ name: "Penguji Demo", role: "Akun Google (Demo)" });
+});
+
+const btnTogglePw = document.getElementById("btnTogglePw");
+if (btnTogglePw) {
+  btnTogglePw.addEventListener("click", () => {
+    const pw = document.getElementById("loginPin");
+    pw.type = pw.type === "password" ? "text" : "password";
+  });
+}
+
+const btnForgot = document.getElementById("btnForgot");
+if (btnForgot) {
+  btnForgot.addEventListener("click", (e) => {
+    e.preventDefault();
+    alert("Mode demo lokal: Anda dapat langsung masuk dengan mengisi email/ID penguji apa saja.");
+  });
+}
+
+const btnSignupDemo = document.getElementById("btnSignupDemo");
+if (btnSignupDemo) {
+  btnSignupDemo.addEventListener("click", (e) => {
+    e.preventDefault();
+    alert("Mode demo lokal: belum ada database pendaftaran. Langsung klik Masuk dengan email/ID Anda.");
+  });
+}
+
+btnLogout.addEventListener("click", () => {
+  if (confirm("Keluar dan ganti operator?")) {
+    localStorage.removeItem(KEY_USER);
+    stopCamera();
+    appShell.classList.add("hidden");
+    loginScreen.classList.remove("hidden");
+  }
+});
+
+// Auto restore session if present
+try {
+  const savedUser = JSON.parse(localStorage.getItem(KEY_USER) || "null");
+  if (savedUser?.name) showApp(savedUser);
+} catch {}
+
+// --- NAVIGATION ---
+function switchTab(tabId) {
+  document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabId));
+  document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === tabId));
+  if (tabId === "tab-home") renderDashboard();
+  if (tabId === "tab-history") renderHistory();
+  if (tabId === "tab-guide") renderChecklist();
+}
+
+document.querySelectorAll(".nav-item").forEach((btn) => {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+});
+
+document.querySelectorAll("[data-goto]").forEach((btn) => {
+  btn.addEventListener("click", () => switchTab(btn.dataset.goto));
+});
+
+// --- DASHBOARD ---
+function renderDashboard() {
+  const list = getHistory();
+  const total = list.length;
+  const low = list.filter((i) => i.status === "RENDAH").length;
+  const mid = list.filter((i) => i.status === "SEDANG").length;
+  const high = list.filter((i) => i.status === "TINGGI").length;
+  const elisaCount = list.filter((i) => i.elisa !== undefined && i.elisa !== null && i.elisa !== "").length;
+  const avgMv = total > 0 ? list.reduce((a, b) => a + Number(b.intensityMv || 0), 0) / total : 0;
+
+  document.getElementById("statTotal").textContent = total;
+  document.getElementById("statAvgMv").innerHTML = `${avgMv.toFixed(0)} <small>mV</small>`;
+  document.getElementById("statHigh").textContent = high;
+  document.getElementById("statElisa").textContent = elisaCount;
+
+  const pct = (n) => (total > 0 ? `${((n / total) * 100).toFixed(0)}%` : "0%");
+  document.getElementById("barLow").style.width = pct(low);
+  document.getElementById("barMid").style.width = pct(mid);
+  document.getElementById("barHigh").style.width = pct(high);
+  document.getElementById("cntLow").textContent = low;
+  document.getElementById("cntMid").textContent = mid;
+  document.getElementById("cntHigh").textContent = high;
+}
+
+// --- SENSITIVITY ---
+const sensLabels = { 1: "Sangat Rendah", 2: "Rendah", 3: "Sedang", 4: "Tinggi", 5: "Sangat Tinggi" };
+sensitivitySlider.addEventListener("input", () => {
+  threshValue.textContent = sensLabels[sensitivitySlider.value];
+});
+
+// --- CAMERA ---
+btnStartCam.addEventListener("click", async () => {
+  if (mediaStream) {
+    stopCamera();
+    return;
+  }
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" } },
+      audio: false,
+    });
+    videoEl.srcObject = mediaStream;
+    videoEl.style.display = "block";
+    previewImg.style.display = "none";
+    emptyState.style.display = "none";
+    scanFrame.classList.add("visible");
+    clearOverlay();
+    currentSource = "camera";
+    btnCapture.disabled = false;
+    btnStartCam.innerHTML = "<span>⏹</span> Tutup";
+  } catch {
+    alert("Kamera tidak dapat diakses. Gunakan tombol 'Upload Foto'.");
+  }
+});
+
+function stopCamera() {
+  if (mediaStream) {
+    mediaStream.getTracks().forEach((t) => t.stop());
+    mediaStream = null;
+  }
+  videoEl.style.display = "none";
+  btnStartCam.innerHTML = "<span>📷</span> Kamera";
+  if (currentSource === "camera") {
+    currentSource = null;
+    btnCapture.disabled = true;
+    scanFrame.classList.remove("visible");
+    emptyState.style.display = "flex";
+  }
+}
+
+fileInput.addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  stopCamera();
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    previewImg.onload = () => {
+      previewImg.style.display = "block";
+      videoEl.style.display = "none";
+      emptyState.style.display = "none";
+      scanFrame.classList.add("visible");
+      clearOverlay();
+      currentSource = "image";
+      btnCapture.disabled = false;
+    };
+    previewImg.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+toggleOverlay.addEventListener("change", () => {
+  overlayCanvas.style.opacity = toggleOverlay.checked ? "1" : "0";
+});
+
+function clearOverlay() {
+  overlayCanvas.getContext("2d").clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+}
+
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
+  }
+  return [h, max === 0 ? 0 : d / max, max];
+}
+
+// --- ANALYZE BGYF ---
+btnCapture.addEventListener("click", () => {
+  if (!currentSource) return;
+  const srcW = currentSource === "camera" ? videoEl.videoWidth : previewImg.naturalWidth;
+  const srcH = currentSource === "camera" ? videoEl.videoHeight : previewImg.naturalHeight;
+  if (!srcW || !srcH) return;
+
+  const scale = Math.min(1, 320 / Math.max(srcW, srcH));
+  const w = Math.max(1, Math.round(srcW * scale));
+  const h = Math.max(1, Math.round(srcH * scale));
+  workCanvas.width = w; workCanvas.height = h;
+  const wctx = workCanvas.getContext("2d");
+
+  if (currentSource === "camera") {
+    wctx.drawImage(videoEl, 0, 0, w, h);
+    previewImg.src = workCanvas.toDataURL("image/jpeg", 0.85);
+    previewImg.style.display = "block";
+    videoEl.style.display = "none";
+  } else {
+    wctx.drawImage(previewImg, 0, 0, w, h);
+  }
+
+  const data = wctx.getImageData(0, 0, w, h).data;
+  overlayCanvas.width = w; overlayCanvas.height = h;
+  const octx = overlayCanvas.getContext("2d");
+  const overlayData = octx.createImageData(w, h);
+  const odata = overlayData.data;
+
+  const level = Number(sensitivitySlider.value);
+  const sMin = 0.28 - (level - 3) * 0.05;
+  const vMin = 0.55 - (level - 3) * 0.07;
+  const hMin = 42 - (level - 3) * 3;
+  const hMax = 135 + (level - 3) * 5;
+
+  const x0 = Math.floor(w * 0.14), x1 = Math.ceil(w * 0.86);
+  const y0 = Math.floor(h * 0.14), y1 = Math.ceil(h * 0.86);
+
+  const mask = new Uint8Array(w * h);
+  let totalRoi = 0, bgyfCount = 0, sumH = 0, sumS = 0, sumV = 0, sumF = 0;
+
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const idx = y * w + x, p = idx * 4;
+      const [hv, sv, vv] = rgbToHsv(data[p], data[p + 1], data[p + 2]);
+      totalRoi++; sumH += hv; sumS += sv; sumV += vv;
+      if (hv >= hMin && hv <= hMax && sv >= sMin && vv >= vMin && data[p + 1] >= data[p + 2] * 1.1) {
+        mask[idx] = 1; bgyfCount++; sumF += vv * sv;
+        odata[p] = 56; odata[p + 1] = 255; odata[p + 2] = 123; odata[p + 3] = 150;
+      }
+    }
+  }
+  octx.putImageData(overlayData, 0, 0);
+  overlayCanvas.style.opacity = toggleOverlay.checked ? "1" : "0";
+
+  // Count spots
+  const visited = new Uint8Array(w * h);
+  let spots = 0;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const start = y * w + x;
+      if (mask[start] === 1 && !visited[start]) {
+        const stack = [start]; visited[start] = 1; let size = 0;
+        while (stack.length) {
+          const cur = stack.pop(); size++;
+          const cx = cur % w, cy = (cur - cx) / w;
+          for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
+            if (nx >= x0 && nx < x1 && ny >= y0 && ny < y1) {
+              const ni = ny * w + nx;
+              if (mask[ni] === 1 && !visited[ni]) { visited[ni] = 1; stack.push(ni); }
+            }
+          }
+        }
+        if (size >= 6) spots++;
+      }
+    }
+  }
+
+  const areaPct = totalRoi > 0 ? (bgyfCount / totalRoi) * 100 : 0;
+  const intensityMv = totalRoi > 0 ? Math.min(3300, (sumF / totalRoi) * 3300) : 0;
+  const thumbCanvas = document.createElement("canvas");
+  thumbCanvas.width = w; thumbCanvas.height = h;
+  const tctx = thumbCanvas.getContext("2d");
+  tctx.drawImage(workCanvas, 0, 0); tctx.drawImage(overlayCanvas, 0, 0);
+
+  const status = areaPct >= 5 || spots >= 12 ? "TINGGI" : areaPct >= 1.2 || spots >= 4 ? "SEDANG" : "RENDAH";
+  repeatCard.classList.add("hidden");
+  showResult({
+    id: sampleIdInput.value.trim() || `JGG-${Date.now().toString().slice(-4)}`,
+    timestamp: new Date().toISOString(),
+    operator: currentUser?.name || "Tamu",
+    source: currentSource === "camera" ? "Kamera HP" : "Upload Foto",
+    areaPct: Number(areaPct.toFixed(2)),
+    spots,
+    intensityMv: Number(intensityMv.toFixed(1)),
+    status,
+    hsv: `${(sumH / totalRoi).toFixed(0)}° / ${((sumS / totalRoi) * 100).toFixed(0)}% / ${((sumV / totalRoi) * 100).toFixed(0)}%`,
+    thumb: thumbCanvas.toDataURL("image/jpeg", 0.7),
+  });
+});
+
+// --- SIMULATE ESP32 3x MEASUREMENT ---
+function runEspSimulation() {
+  switchTab("tab-scan");
+  const base = 80 + Math.random() * 520;
+  const readings = [0, 1, 2].map(() => Number((base + (Math.random() - 0.5) * base * 0.06).toFixed(1)));
+  showRepeatAndResult(readings, "Simulasi ESP32 (3×)");
+}
+
+btnSimScan.addEventListener("click", runEspSimulation);
+btnQuickSim.addEventListener("click", runEspSimulation);
+
+btnFetchEsp.addEventListener("click", async () => {
+  const url = localStorage.getItem(KEY_ESP_IP) || "http://192.168.4.1/data";
+  try {
+    const res = await fetch(url);
+    const json = await res.json();
+    connBadge.className = "badge-conn online";
+    connBadge.textContent = "TERHUBUNG";
+    espStatusText.textContent = "Terhubung";
+    const dv = Number(json.delta_v ?? 0);
+    const readings = Array.isArray(json.ulangan) ? json.ulangan : [dv, dv, dv];
+    showRepeatAndResult(readings, "ESP32 Wi-Fi");
+  } catch {
+    connBadge.className = "badge-conn offline";
+    connBadge.textContent = "OFFLINE";
+    espStatusText.textContent = "Gagal terhubung";
+    alert(`Tidak dapat terhubung ke ESP32 (${url}).\nPastikan HP terhubung ke Wi-Fi ESP32 atau gunakan tombol 'Demo ESP32 (3×)'.`);
+  }
+});
+
+function showRepeatAndResult(readings, sourceName) {
+  const mean = readings.reduce((a, b) => a + b, 0) / readings.length;
+  const variance = readings.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / readings.length;
+  const sd = Math.sqrt(variance);
+  const cv = mean > 0 ? (sd / mean) * 100 : 0;
+
+  repeatCard.classList.remove("hidden");
+  repeatList.innerHTML = readings
+    .map((v, i) => `<div class="rep-box"><small>Ulangan ${i + 1}</small><strong>${v.toFixed(1)} mV</strong></div>`)
+    .join("");
+  repMean.textContent = `${mean.toFixed(1)} mV`;
+  repSd.textContent = `${sd.toFixed(1)} mV`;
+  cvBadge.textContent = `CV: ${cv.toFixed(1)}% ${cv <= 5 ? "✓" : "⚠"}`;
+  cvBadge.className = `status-pill ${cv <= 5 ? "status-low" : "status-mid"}`;
+
+  const status = mean >= 450 ? "TINGGI" : mean >= 180 ? "SEDANG" : "RENDAH";
+  showResult({
+    id: sampleIdInput.value.trim() || `JGG-${Date.now().toString().slice(-4)}`,
+    timestamp: new Date().toISOString(),
+    operator: currentUser?.name || "Tamu",
+    source: sourceName,
+    areaPct: null,
+    spots: null,
+    intensityMv: Number(mean.toFixed(1)),
+    cvPct: Number(cv.toFixed(1)),
+    status,
+    hsv: "—",
+    thumb: null,
+  });
+}
+
+function showResult(res) {
+  lastResult = res;
+  resultCard.classList.remove("hidden");
+  btnSaveResult.disabled = false;
+  const sc = res.status === "TINGGI" ? "status-high" : res.status === "SEDANG" ? "status-mid" : "status-low";
+  resultStatus.textContent = res.status;
+  resultStatus.className = `status-pill ${sc}`;
+  resArea.textContent = res.areaPct !== null ? `${res.areaPct}%` : "—";
+  resSpots.textContent = res.spots !== null ? `${res.spots}` : "—";
+  resIntensity.textContent = `${res.intensityMv} mV`;
+  resHsv.textContent = res.hsv || "—";
+  resultNote.textContent =
+    res.status === "TINGGI"
+      ? "Indikasi fluoresensi tinggi. Pisahkan sampel dan lanjutkan uji konfirmasi ELISA di laboratorium."
+      : res.status === "SEDANG"
+      ? "Indikasi sedang. Ulangi pengukuran di kotak gelap dan catat untuk pembandingan ELISA."
+      : "Indikasi rendah. Tetap lakukan verifikasi laboratorium jika diperlukan untuk pakan ternak.";
+  resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+btnSaveResult.addEventListener("click", () => {
+  if (!lastResult) return;
+  const list = getHistory();
+  list.unshift(lastResult);
+  localStorage.setItem(KEY_HISTORY, JSON.stringify(list.slice(0, 100)));
+  const m = sampleIdInput.value.match(/^(.*?)(\d+)$/);
+  if (m) sampleIdInput.value = `${m[1]}${String(Number(m[2]) + 1).padStart(m[2].length, "0")}`;
+  btnSaveResult.disabled = true;
+  renderDashboard();
+  alert(`Hasil ${lastResult.id} tersimpan ke Riwayat!`);
+});
+
+btnResetScan.addEventListener("click", () => {
+  resultCard.classList.add("hidden");
+  repeatCard.classList.add("hidden");
+  clearOverlay();
+  if (mediaStream) { videoEl.style.display = "block"; previewImg.style.display = "none"; }
+});
+
+// --- HISTORY & ELISA CORRELATION ---
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem(KEY_HISTORY) || "[]"); }
+  catch { return []; }
+}
+
+function calcPearson(pairs) {
+  const n = pairs.length;
+  if (n < 2) return null;
+  const xs = pairs.map((p) => p[0]), ys = pairs.map((p) => p[1]);
+  const mx = xs.reduce((a, b) => a + b, 0) / n;
+  const my = ys.reduce((a, b) => a + b, 0) / n;
+  let num = 0, dx = 0, dy = 0;
+  for (let i = 0; i < n; i++) {
+    num += (xs[i] - mx) * (ys[i] - my);
+    dx += (xs[i] - mx) ** 2;
+    dy += (ys[i] - my) ** 2;
+  }
+  if (dx === 0 || dy === 0) return null;
+  const r = num / Math.sqrt(dx * dy);
+  return { r, r2: r * r };
+}
+
+function renderHistory() {
+  const list = getHistory();
+  const pairs = list
+    .filter((i) => i.elisa !== undefined && i.elisa !== null && i.elisa !== "")
+    .map((i) => [Number(i.intensityMv), Number(i.elisa)]);
+  const corr = calcPearson(pairs);
+  elisaStats.textContent = corr ? `r = ${corr.r.toFixed(2)} | R² = ${corr.r2.toFixed(2)}` : `r = — | R² = — (${pairs.length} data)`;
+
+  const q = searchInput.value.trim().toLowerCase();
+  const f = filterStatus.value;
+  const filtered = list.filter((i) => {
+    const matchText = !q || i.id.toLowerCase().includes(q) || (i.operator || "").toLowerCase().includes(q);
+    const matchStatus = f === "ALL" || i.status === f;
+    return matchText && matchStatus;
+  });
+
+  if (!filtered.length) {
+    historyList.innerHTML = `<p class="muted-center">Tidak ada data sesuai filter.</p>`;
+    return;
+  }
+
+  historyList.innerHTML = filtered
+    .map((item) => {
+      const idx = list.indexOf(item);
+      const sc = item.status === "TINGGI" ? "status-high" : item.status === "SEDANG" ? "status-mid" : "status-low";
+      const dateStr = new Date(item.timestamp).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+      const thumb = item.thumb ? `<img class="history-thumb" src="${item.thumb}" alt="${item.id}" />` : `<div class="history-thumb">⚡</div>`;
+      return `
+        <div class="history-item">
+          <div class="history-main">
+            ${thumb}
+            <div class="history-info">
+              <div class="history-top">
+                <span class="history-id">${item.id}</span>
+                <span class="status-pill ${sc}">${item.status}</span>
+              </div>
+              <div class="history-meta">
+                ${item.intensityMv} mV • ${item.source} • Op: ${item.operator || "—"}<br/>${dateStr}
+              </div>
+            </div>
+          </div>
+          <div class="elisa-row">
+            <label>ELISA (µg/kg):</label>
+            <input type="number" step="0.1" value="${item.elisa ?? ""}" placeholder="Hasil lab" data-idx="${idx}" class="elisa-input" />
+            <button class="btn btn-sm btn-secondary save-elisa-btn" data-idx="${idx}">Simpan</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  document.querySelectorAll(".save-elisa-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.idx);
+      const input = document.querySelector(`.elisa-input[data-idx="${i}"]`);
+      const all = getHistory();
+      all[i].elisa = input.value === "" ? null : Number(input.value);
+      localStorage.setItem(KEY_HISTORY, JSON.stringify(all));
+      renderHistory();
+      renderDashboard();
+    });
+  });
+}
+
+searchInput.addEventListener("input", renderHistory);
+filterStatus.addEventListener("change", renderHistory);
+
+btnExportCsv.addEventListener("click", () => {
+  const list = getHistory();
+  if (!list.length) return alert("Belum ada data.");
+  const header = "ID_Sampel,Waktu,Operator,Sumber,Luas_BGYF_Pct,Jumlah_Titik,Intensitas_mV,ELISA_ug_kg,Status\n";
+  const rows = list
+    .map((r) => `"${r.id}","${r.timestamp}","${r.operator || ""}","${r.source}",${r.areaPct ?? ""},${r.spots ?? ""},${r.intensityMv},${r.elisa ?? ""},"${r.status}"`)
+    .join("\n");
+  const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `cornscan_uv_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+});
+
+btnPrintReport.addEventListener("click", () => window.print());
+
+btnClearHistory.addEventListener("click", () => {
+  if (confirm("Hapus semua riwayat?")) {
+    localStorage.removeItem(KEY_HISTORY);
+    renderHistory();
+    renderDashboard();
+  }
+});
+
+// --- GUIDE / ESP IP / CHECKLIST T1-T8 ---
+btnSaveEspIp.addEventListener("click", () => {
+  localStorage.setItem(KEY_ESP_IP, espIpInput.value.trim());
+  alert("Alamat IP ESP32 disimpan.");
+});
+
+btnSaveEsp.addEventListener("click", () => {
+  const id = espSampleId.value.trim();
+  const dv = parseFloat(espDeltaV.value);
+  if (!id || Number.isNaN(dv)) return alert("Isi ID Sampel dan ΔV (mV).");
+  const list = getHistory();
+  list.unshift({
+    id, timestamp: new Date().toISOString(), operator: currentUser?.name || "Tamu",
+    source: "Input Manual ESP32", areaPct: null, spots: null, intensityMv: dv,
+    status: dv >= 450 ? "TINGGI" : dv >= 180 ? "SEDANG" : "RENDAH", thumb: null,
+  });
+  localStorage.setItem(KEY_HISTORY, JSON.stringify(list));
+  espSampleId.value = ""; espDeltaV.value = "";
+  renderDashboard();
+  alert(`Data ${id} tersimpan.`);
+});
+
+function renderChecklist() {
+  const state = JSON.parse(localStorage.getItem(KEY_TESTS) || "{}");
+  const doneCount = TEST_ITEMS.filter((t) => state[t.id]).length;
+  testProgress.textContent = `${doneCount}/${TEST_ITEMS.length}`;
+  testChecklist.innerHTML = TEST_ITEMS.map(
+    (t) => `
+      <label class="check-item ${state[t.id] ? "done" : ""}">
+        <input type="checkbox" data-tid="${t.id}" ${state[t.id] ? "checked" : ""} />
+        <div><strong>${t.title}</strong><br/><span style="color:var(--text-muted)">${t.desc}</span></div>
+      </label>
+    `
+  ).join("");
+  document.querySelectorAll("[data-tid]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const s = JSON.parse(localStorage.getItem(KEY_TESTS) || "{}");
+      s[cb.dataset.tid] = cb.checked;
+      localStorage.setItem(KEY_TESTS, JSON.stringify(s));
+      renderChecklist();
+    });
+  });
+}
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
