@@ -76,11 +76,14 @@
   <!-- MAIN APP SHELL -->
   <div class="app-shell hidden" id="appShell">
     <header class="app-header">
-      <div class="brand">
-        <div class="brand-icon">🌽</div>
-        <div>
-          <h1>CornScan UV</h1>
-          <p class="subtitle" id="headerOperator">Operator: Tamu</p>
+      <div class="header-left">
+        <button class="icon-btn" id="btnSettings" title="Pengaturan" aria-label="Buka Pengaturan">⚙️</button>
+        <div class="brand">
+          <div class="brand-icon">🌽</div>
+          <div>
+            <h1>CornScan UV</h1>
+            <p class="subtitle" id="headerOperator">Operator: Tamu</p>
+          </div>
         </div>
       </div>
       <div class="header-right">
@@ -369,6 +372,153 @@
         <span class="nav-icon">✅</span><span>Uji &amp; Alat</span>
       </button>
     </nav>
+  </div>
+
+  <!-- SETTINGS MODAL / DRAWER -->
+  <div id="settingsModal" class="settings-modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="settings-backdrop" id="settingsBackdrop"></div>
+    <div class="settings-sheet">
+      <div class="settings-header">
+        <h2 id="settingsTitle">⚙️ Pengaturan</h2>
+        <button class="icon-btn settings-close" id="btnCloseSettings" aria-label="Tutup Pengaturan">✕</button>
+      </div>
+
+      <div class="settings-body">
+        <!-- PROFIL AKUN -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">Profil Akun</h3>
+          <div class="profile-card">
+            <div class="profile-avatar" id="profileAvatar">I</div>
+            <div class="profile-info">
+              <strong id="profileDisplayName">Tamu</strong>
+              <span id="profileDisplayRole">Operator / Mahasiswa</span>
+            </div>
+          </div>
+          <div class="settings-form">
+            <div class="field">
+              <label for="setUserName">Nama / ID Penguji</label>
+              <input type="text" id="setUserName" placeholder="Nama operator" />
+            </div>
+            <div class="field">
+              <label for="setUserRole">Peran / Jabatan</label>
+              <input type="text" id="setUserRole" placeholder="Operator / Mahasiswa" />
+            </div>
+            <div class="btn-grid">
+              <button class="btn btn-primary btn-sm" id="btnSaveProfile">Simpan Profil</button>
+              <button class="btn btn-secondary btn-sm" id="btnSettingsLogout">⎋ Ganti Akun</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAMPILAN (MODE GELAP / TERANG) -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">Tampilan</h3>
+          <div class="theme-switcher" role="group" aria-label="Pilih Tema">
+            <button type="button" class="theme-opt active" id="btnThemeLight" data-theme-val="light">
+              <span>☀️</span> Mode Terang
+            </button>
+            <button type="button" class="theme-opt" id="btnThemeDark" data-theme-val="dark">
+              <span>🌙</span> Mode Gelap
+            </button>
+          </div>
+        </section>
+
+        <!-- PREFERENSI PEMINDAIAN & ALAT -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">Preferensi Pemindaian</h3>
+          <div class="settings-item">
+            <div>
+              <strong>Highlight Pendaran Default</strong>
+              <p>Tampilkan overlay hijau-kuning saat analisis</p>
+            </div>
+            <label class="switch-toggle">
+              <input type="checkbox" id="setOverlayDefault" checked />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+          <div class="settings-item">
+            <div>
+              <strong>Simpan Otomatis ke Riwayat</strong>
+              <p>Langsung simpan setiap hasil scan selesai</p>
+            </div>
+            <label class="switch-toggle">
+              <input type="checkbox" id="setAutoSave" />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+          <div class="settings-item col">
+            <div class="settings-item-head">
+              <strong>Sensitivitas Default BGYF</strong>
+              <span class="mono" id="setSensLabel">Sedang (3)</span>
+            </div>
+            <input type="range" id="setDefaultSens" min="1" max="5" step="1" value="3" class="slider" />
+          </div>
+          <div class="settings-item col">
+            <label for="setEspIp"><strong>Endpoint ESP32 (Wi-Fi)</strong></label>
+            <div class="manual-form">
+              <input type="text" id="setEspIp" placeholder="http://192.168.4.1/data" />
+              <button class="btn btn-secondary btn-sm" id="btnSaveSettingsEsp">Simpan IP</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- CARA PEMAKAIAN APLIKASI -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">Cara Pemakaian Aplikasi</h3>
+          <div class="guide-steps">
+            <div class="guide-step">
+              <span class="step-num">1</span>
+              <div>
+                <strong>Siapkan Sampel &amp; Ruang Gelap UV</strong>
+                <p>Letakkan biji jagung di ruang uji dengan pencahayaan lampu UV 365 nm yang merata.</p>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="step-num">2</span>
+              <div>
+                <strong>Ambil Gambar / Tarik Data ESP32</strong>
+                <p>Buka tab <em>Scan</em>, pilih <strong>Kamera</strong>, <strong>Upload Foto</strong>, atau <strong>Tarik ESP32</strong>.</p>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="step-num">3</span>
+              <div>
+                <strong>Analisis Fluoresensi BGYF</strong>
+                <p>Tekan <strong>Scan &amp; Analisis BGYF</strong> untuk melihat persentase area berpendar, titik pendaran, dan status risiko.</p>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="step-num">4</span>
+              <div>
+                <strong>Simpan Riwayat &amp; Uji ELISA</strong>
+                <p>Simpan hasil ke tab <em>Riwayat</em>, lalu masukkan nilai uji lab ELISA (µg/kg) bila tersedia untuk menghitung korelasi.</p>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="step-num">5</span>
+              <div>
+                <strong>Catatan Skrining Awal</strong>
+                <p>Hasil merupakan skrining awal pendaran BGYF (CD-3), bukan pengganti uji laboratorium resmi.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- DATA & TENTANG -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">Data &amp; Tentang</h3>
+          <div class="settings-meta">
+            <span>Data riwayat tersimpan: <strong id="setHistoryCount">0</strong> sampel</span>
+            <span>Versi Aplikasi: <strong>v1.2.0</strong></span>
+          </div>
+          <div class="btn-grid">
+            <button class="btn btn-secondary btn-sm" id="btnResetSettings">Reset Pengaturan</button>
+            <button class="btn btn-danger btn-sm" id="btnSettingsClearHistory">Hapus Riwayat</button>
+          </div>
+          <p class="settings-foot">CornScan UV • Skrining Awal Aflatoksin Jagung (CD-3) • Fakultas Teknik Elektro, Universitas Telkom.</p>
+        </section>
+      </div>
+    </div>
   </div>
 
   <canvas id="workCanvas" hidden></canvas>

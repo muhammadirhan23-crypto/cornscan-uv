@@ -3,6 +3,7 @@ const KEY_USER = "cornscan_user_v2";
 const KEY_HISTORY = "cornscan_uv_history_v1";
 const KEY_TESTS = "cornscan_tests_t1_t8";
 const KEY_ESP_IP = "cornscan_esp_ip";
+const KEY_SETTINGS = "cornscan_settings_v1";
 
 const TEST_ITEMS = [
   { id: "T1", title: "T1: Fungsi komponen", desc: "LED, driver, penguat, LCD, tombol & limit switch" },
@@ -435,6 +436,16 @@ function showRepeatAndResult(readings, sourceName) {
   });
 }
 
+function saveResultToHistory(res) {
+  const list = getHistory();
+  list.unshift(res);
+  localStorage.setItem(KEY_HISTORY, JSON.stringify(list.slice(0, 100)));
+  const m = sampleIdInput.value.match(/^(.*?)(\d+)$/);
+  if (m) sampleIdInput.value = `${m[1]}${String(Number(m[2]) + 1).padStart(m[2].length, "0")}`;
+  btnSaveResult.disabled = true;
+  renderDashboard();
+}
+
 function showResult(res) {
   lastResult = res;
   resultCard.classList.remove("hidden");
@@ -452,18 +463,15 @@ function showResult(res) {
       : res.status === "SEDANG"
       ? "Indikasi sedang. Ulangi pengukuran di kotak gelap dan catat untuk pembandingan ELISA."
       : "Indikasi rendah. Tetap lakukan verifikasi laboratorium jika diperlukan untuk pakan ternak.";
+  if (getSettings().autoSave) {
+    saveResultToHistory(res);
+  }
   resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 btnSaveResult.addEventListener("click", () => {
   if (!lastResult) return;
-  const list = getHistory();
-  list.unshift(lastResult);
-  localStorage.setItem(KEY_HISTORY, JSON.stringify(list.slice(0, 100)));
-  const m = sampleIdInput.value.match(/^(.*?)(\d+)$/);
-  if (m) sampleIdInput.value = `${m[1]}${String(Number(m[2]) + 1).padStart(m[2].length, "0")}`;
-  btnSaveResult.disabled = true;
-  renderDashboard();
+  saveResultToHistory(lastResult);
   alert(`Hasil ${lastResult.id} tersimpan ke Riwayat!`);
 });
 
@@ -631,6 +639,177 @@ function renderChecklist() {
     });
   });
 }
+
+// --- SETTINGS MODAL & PREFERENCES ---
+const DEFAULT_SETTINGS = {
+  theme: "light",
+  overlayDefault: true,
+  autoSave: false,
+  defaultSens: 3,
+};
+
+const SENS_LABELS = ["", "Sangat Rendah", "Rendah", "Sedang", "Tinggi", "Sangat Tinggi"];
+
+const settingsModal = document.getElementById("settingsModal");
+const btnSettings = document.getElementById("btnSettings");
+const btnCloseSettings = document.getElementById("btnCloseSettings");
+const settingsBackdrop = document.getElementById("settingsBackdrop");
+
+const profileAvatar = document.getElementById("profileAvatar");
+const profileDisplayName = document.getElementById("profileDisplayName");
+const profileDisplayRole = document.getElementById("profileDisplayRole");
+const setUserName = document.getElementById("setUserName");
+const setUserRole = document.getElementById("setUserRole");
+const btnSaveProfile = document.getElementById("btnSaveProfile");
+const btnSettingsLogout = document.getElementById("btnSettingsLogout");
+
+const btnThemeLight = document.getElementById("btnThemeLight");
+const btnThemeDark = document.getElementById("btnThemeDark");
+const setOverlayDefault = document.getElementById("setOverlayDefault");
+const setAutoSave = document.getElementById("setAutoSave");
+const setDefaultSens = document.getElementById("setDefaultSens");
+const setSensLabel = document.getElementById("setSensLabel");
+const setEspIp = document.getElementById("setEspIp");
+const btnSaveSettingsEsp = document.getElementById("btnSaveSettingsEsp");
+const setHistoryCount = document.getElementById("setHistoryCount");
+const btnResetSettings = document.getElementById("btnResetSettings");
+const btnSettingsClearHistory = document.getElementById("btnSettingsClearHistory");
+
+function getSettings() {
+  try {
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(KEY_SETTINGS) || "{}") };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+function saveSettings(next) {
+  localStorage.setItem(KEY_SETTINGS, JSON.stringify(next));
+  applySettings(next);
+}
+
+function applySettings(s) {
+  const isDark = s.theme === "dark";
+  document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute("content", isDark ? "#0b0f14" : "#164b2c");
+
+  btnThemeLight?.classList.toggle("active", !isDark);
+  btnThemeDark?.classList.toggle("active", isDark);
+
+  if (setOverlayDefault) setOverlayDefault.checked = !!s.overlayDefault;
+  if (toggleOverlay) {
+    toggleOverlay.checked = !!s.overlayDefault;
+    overlayCanvas.style.opacity = toggleOverlay.checked ? "1" : "0";
+  }
+
+  if (setAutoSave) setAutoSave.checked = !!s.autoSave;
+
+  const sens = Number(s.defaultSens) || 3;
+  if (setDefaultSens) setDefaultSens.value = String(sens);
+  if (setSensLabel) setSensLabel.textContent = `${SENS_LABELS[sens] || "Sedang"} (${sens})`;
+  if (sensitivitySlider) {
+    sensitivitySlider.value = String(sens);
+    if (threshValue) threshValue.textContent = SENS_LABELS[sens] || "Sedang";
+  }
+}
+
+function syncSettingsModal() {
+  const user = currentUser || { name: "Tamu", role: "Mode Cepat" };
+  profileAvatar.textContent = (user.name || "T").trim().charAt(0).toUpperCase() || "T";
+  profileDisplayName.textContent = user.name || "Tamu";
+  profileDisplayRole.textContent = user.role || "Operator / Mahasiswa";
+  setUserName.value = user.name || "";
+  setUserRole.value = user.role || "";
+  setEspIp.value = localStorage.getItem(KEY_ESP_IP) || "http://192.168.4.1/data";
+  setHistoryCount.textContent = String(getHistory().length);
+  applySettings(getSettings());
+}
+
+function openSettings() {
+  syncSettingsModal();
+  settingsModal.classList.remove("hidden");
+}
+
+function closeSettings() {
+  settingsModal.classList.add("hidden");
+}
+
+btnSettings?.addEventListener("click", openSettings);
+btnCloseSettings?.addEventListener("click", closeSettings);
+settingsBackdrop?.addEventListener("click", closeSettings);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !settingsModal.classList.contains("hidden")) closeSettings();
+});
+
+btnSaveProfile?.addEventListener("click", () => {
+  const name = setUserName.value.trim() || "Tamu";
+  const role = setUserRole.value.trim() || "Operator / Mahasiswa";
+  currentUser = { name, role };
+  localStorage.setItem(KEY_USER, JSON.stringify(currentUser));
+  headerOperator.textContent = `${name} • ${role}`;
+  welcomeName.textContent = name;
+  welcomeRole.textContent = role;
+  syncSettingsModal();
+  alert("Profil akun diperbarui.");
+});
+
+btnSettingsLogout?.addEventListener("click", () => {
+  closeSettings();
+  btnLogout.click();
+});
+
+[btnThemeLight, btnThemeDark].forEach((btn) => {
+  btn?.addEventListener("click", () => {
+    const s = getSettings();
+    s.theme = btn.dataset.themeVal;
+    saveSettings(s);
+  });
+});
+
+setOverlayDefault?.addEventListener("change", () => {
+  const s = getSettings();
+  s.overlayDefault = setOverlayDefault.checked;
+  saveSettings(s);
+});
+
+setAutoSave?.addEventListener("change", () => {
+  const s = getSettings();
+  s.autoSave = setAutoSave.checked;
+  saveSettings(s);
+});
+
+setDefaultSens?.addEventListener("input", () => {
+  const s = getSettings();
+  s.defaultSens = Number(setDefaultSens.value);
+  saveSettings(s);
+});
+
+btnSaveSettingsEsp?.addEventListener("click", () => {
+  const ip = setEspIp.value.trim() || "http://192.168.4.1/data";
+  localStorage.setItem(KEY_ESP_IP, ip);
+  if (espIpInput) espIpInput.value = ip;
+  alert("Alamat IP ESP32 disimpan.");
+});
+
+btnResetSettings?.addEventListener("click", () => {
+  if (confirm("Kembalikan semua pengaturan ke default?")) {
+    saveSettings({ ...DEFAULT_SETTINGS });
+    syncSettingsModal();
+  }
+});
+
+btnSettingsClearHistory?.addEventListener("click", () => {
+  if (confirm("Hapus semua riwayat pengukuran?")) {
+    localStorage.removeItem(KEY_HISTORY);
+    renderHistory();
+    renderDashboard();
+    syncSettingsModal();
+  }
+});
+
+// Apply saved theme & preferences on startup
+applySettings(getSettings());
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
