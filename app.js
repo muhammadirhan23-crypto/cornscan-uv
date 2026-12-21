@@ -4,6 +4,27 @@ const KEY_HISTORY = "cornscan_uv_history_v1";
 const KEY_TESTS = "cornscan_tests_t1_t8";
 const KEY_ESP_IP = "cornscan_esp_ip";
 const KEY_SETTINGS = "cornscan_settings_v1";
+const API_BASE = "http://localhost:8000";
+
+async function syncHistoryFromBackend() {
+  try {
+    const res = await fetch(`${API_BASE}/api/history`);
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (!Array.isArray(rows) || !rows.length) return;
+    const local = getHistory();
+    const byKey = new Map(local.map((x) => [`${x.id}|${x.timestamp}`, x]));
+    const merged = rows.map((r) => {
+      const prev = byKey.get(`${r.id}|${r.timestamp}`);
+      return { ...r, thumb: prev?.thumb ?? null };
+    });
+    localStorage.setItem(KEY_HISTORY, JSON.stringify(merged.slice(0, 100)));
+    renderDashboard();
+    renderHistory();
+  } catch {
+    // Backend lokal tidak aktif — tetap gunakan localStorage
+  }
+}
 
 const TEST_ITEMS = [
   { id: "T1", title: "T1: Fungsi komponen", desc: "LED, driver, penguat, LCD, tombol & limit switch" },
@@ -446,6 +467,25 @@ function saveResultToHistory(res) {
   if (m) sampleIdInput.value = `${m[1]}${String(Number(m[2]) + 1).padStart(m[2].length, "0")}`;
   btnSaveResult.disabled = true;
   renderDashboard();
+
+  // Sinkronkan ke backend SQLite jika aktif
+  fetch(`${API_BASE}/api/history`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(res),
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data?.dbId) {
+        const cur = getHistory();
+        const found = cur.find((x) => x.id === res.id && x.timestamp === res.timestamp);
+        if (found) {
+          found.dbId = data.dbId;
+          localStorage.setItem(KEY_HISTORY, JSON.stringify(cur));
+        }
+      }
+    })
+    .catch(() => {});
 }
 
 function showResult(res) {
@@ -565,6 +605,13 @@ function renderHistory() {
       const all = getHistory();
       all[i].elisa = input.value === "" ? null : Number(input.value);
       localStorage.setItem(KEY_HISTORY, JSON.stringify(all));
+      if (all[i].dbId) {
+        fetch(`${API_BASE}/api/history/${all[i].dbId}/elisa`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ elisa: all[i].elisa }),
+        }).catch(() => {});
+      }
       renderHistory();
       renderDashboard();
     });
@@ -984,6 +1031,7 @@ if (currentUser && !localStorage.getItem(KEY_TOUR_SEEN)) {
 
 // Apply saved theme & preferences on startup
 applySettings(getSettings());
+syncHistoryFromBackend();
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
