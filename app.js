@@ -870,19 +870,48 @@ const tourStepBadge = document.getElementById("tourStepBadge");
 const tourTitle = document.getElementById("tourTitle");
 const tourDesc = document.getElementById("tourDesc");
 const tourDots = document.getElementById("tourDots");
+const tourProgressFill = document.getElementById("tourProgressFill");
 const btnStartTour = document.getElementById("btnStartTour");
 const btnTourSkip = document.getElementById("btnTourSkip");
 const btnTourPrev = document.getElementById("btnTourPrev");
 const btnTourNext = document.getElementById("btnTourNext");
 
+const KEY_TOUR_SEEN = "cornscan_tour_seen_v1";
+const TOUR_AUTO_MS = 3500;
 let tourIndex = 0;
 let highlightedEl = null;
+let tourTimer = null;
+
+function stopTourTimer() {
+  if (tourTimer) {
+    clearTimeout(tourTimer);
+    tourTimer = null;
+  }
+}
 
 function clearTourHighlight() {
   if (highlightedEl) {
     highlightedEl.classList.remove("tour-highlight");
     highlightedEl = null;
   }
+}
+
+function restartTourAutoAdvance() {
+  stopTourTimer();
+  if (tourProgressFill) {
+    tourProgressFill.classList.remove("running");
+    tourProgressFill.style.width = "0%";
+    void tourProgressFill.offsetWidth;
+    tourProgressFill.classList.add("running");
+  }
+  tourTimer = setTimeout(() => {
+    if (tourIndex < TOUR_STEPS.length - 1) {
+      tourIndex++;
+      renderTourStep();
+    } else {
+      endTour();
+    }
+  }, TOUR_AUTO_MS);
 }
 
 function renderTourStep() {
@@ -910,6 +939,8 @@ function renderTourStep() {
       target.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   }, 60);
+
+  restartTourAutoAdvance();
 }
 
 function startTour() {
@@ -920,7 +951,9 @@ function startTour() {
 }
 
 function endTour() {
+  stopTourTimer();
   clearTourHighlight();
+  localStorage.setItem(KEY_TOUR_SEEN, "1");
   tourOverlay?.classList.add("hidden");
 }
 
@@ -943,6 +976,11 @@ btnTourNext?.addEventListener("click", () => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && tourOverlay && !tourOverlay.classList.contains("hidden")) endTour();
 });
+
+// Auto-run tour once on first visit after app shell is visible
+if (currentUser && !localStorage.getItem(KEY_TOUR_SEEN)) {
+  setTimeout(startTour, 600);
+}
 
 // Apply saved theme & preferences on startup
 applySettings(getSettings());

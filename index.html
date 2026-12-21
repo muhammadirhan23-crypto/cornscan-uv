@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0f14" />
   <title>CornScan UV — Skrining Aflatoksin</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=1.2.5" />
+  <link rel="stylesheet" href="styles.css?v=1.2.6" />
 </head>
 <body>
   <!-- LOGIN SCREEN (matches clean CORN-NIR mockup, no database) -->
@@ -543,6 +543,7 @@
       <h3 id="tourTitle">Selamat Datang di CornScan UV</h3>
       <p id="tourDesc">Ini adalah ringkasan hasil skrining sampel jagung.</p>
       <div class="tour-dots" id="tourDots"></div>
+      <div class="tour-progress"><div class="tour-progress-fill" id="tourProgressFill"></div></div>
       <div class="tour-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btnTourPrev">← Kembali</button>
         <button type="button" class="btn btn-primary btn-sm" id="btnTourNext">Lanjut →</button>
@@ -551,6 +552,6 @@
   </div>
 
   <canvas id="workCanvas" hidden></canvas>
-  <script src="app.js?v=1.2.5"></script>
+  <script src="app.js?v=1.2.6"></script>
 </body>
 </html>
