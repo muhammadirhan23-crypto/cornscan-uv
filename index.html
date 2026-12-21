@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0f14" />
   <title>CornScan UV — Skrining Aflatoksin</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=1.2.3" />
+  <link rel="stylesheet" href="styles.css?v=1.2.4" />
 </head>
 <body>
   <!-- LOGIN SCREEN (matches clean CORN-NIR mockup, no database) -->
@@ -85,6 +85,7 @@
       </div>
       <div class="header-right">
         <span class="badge-conn offline" id="connBadge" title="Status koneksi ESP32">ESP32</span>
+        <button class="icon-btn info-btn" id="btnInfo" title="Cara Pemakaian" aria-label="Buka Info Cara Pemakaian">i</button>
         <button class="icon-btn" id="btnSettings" title="Pengaturan" aria-label="Buka Pengaturan">⚙️</button>
       </div>
     </header>
@@ -459,9 +460,33 @@
           </div>
         </section>
 
-        <!-- CARA PEMAKAIAN APLIKASI -->
+        <!-- DATA & TENTANG -->
         <section class="settings-section">
-          <h3 class="settings-section-title">Cara Pemakaian Aplikasi</h3>
+          <h3 class="settings-section-title">Data &amp; Tentang</h3>
+          <div class="settings-meta">
+            <span>Data riwayat tersimpan: <strong id="setHistoryCount">0</strong> sampel</span>
+            <span>Versi Aplikasi: <strong>v1.2.0</strong></span>
+          </div>
+          <div class="btn-grid">
+            <button class="btn btn-secondary btn-sm" id="btnResetSettings">Reset Pengaturan</button>
+            <button class="btn btn-danger btn-sm" id="btnSettingsClearHistory">Hapus Riwayat</button>
+          </div>
+          <p class="settings-foot">CornScan UV • Skrining Awal Aflatoksin Jagung (CD-3) • Fakultas Teknik Elektro, Universitas Telkom.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- INFO / CARA PEMAKAIAN MODAL -->
+  <div id="infoModal" class="settings-modal hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+    <div class="settings-backdrop" id="infoBackdrop"></div>
+    <div class="settings-sheet">
+      <div class="settings-header">
+        <h2 id="infoTitle">ℹ️ Cara Pemakaian Aplikasi</h2>
+        <button class="icon-btn settings-close" id="btnCloseInfo" aria-label="Tutup Info">✕</button>
+      </div>
+      <div class="settings-body">
+        <section class="settings-section">
           <div class="guide-steps">
             <div class="guide-step">
               <span class="step-num">1</span>
@@ -500,25 +525,11 @@
             </div>
           </div>
         </section>
-
-        <!-- DATA & TENTANG -->
-        <section class="settings-section">
-          <h3 class="settings-section-title">Data &amp; Tentang</h3>
-          <div class="settings-meta">
-            <span>Data riwayat tersimpan: <strong id="setHistoryCount">0</strong> sampel</span>
-            <span>Versi Aplikasi: <strong>v1.2.0</strong></span>
-          </div>
-          <div class="btn-grid">
-            <button class="btn btn-secondary btn-sm" id="btnResetSettings">Reset Pengaturan</button>
-            <button class="btn btn-danger btn-sm" id="btnSettingsClearHistory">Hapus Riwayat</button>
-          </div>
-          <p class="settings-foot">CornScan UV • Skrining Awal Aflatoksin Jagung (CD-3) • Fakultas Teknik Elektro, Universitas Telkom.</p>
-        </section>
       </div>
     </div>
   </div>
 
   <canvas id="workCanvas" hidden></canvas>
-  <script src="app.js?v=1.2.3"></script>
+  <script src="app.js?v=1.2.4"></script>
 </body>
 </html>

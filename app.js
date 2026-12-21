@@ -810,6 +810,27 @@ btnSettingsClearHistory?.addEventListener("click", () => {
   }
 });
 
+// --- INFO / CARA PEMAKAIAN MODAL ---
+const infoModal = document.getElementById("infoModal");
+const btnInfo = document.getElementById("btnInfo");
+const btnCloseInfo = document.getElementById("btnCloseInfo");
+const infoBackdrop = document.getElementById("infoBackdrop");
+
+function openInfo() {
+  infoModal?.classList.remove("hidden");
+}
+
+function closeInfo() {
+  infoModal?.classList.add("hidden");
+}
+
+btnInfo?.addEventListener("click", openInfo);
+btnCloseInfo?.addEventListener("click", closeInfo);
+infoBackdrop?.addEventListener("click", closeInfo);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && infoModal && !infoModal.classList.contains("hidden")) closeInfo();
+});
+
 // Apply saved theme & preferences on startup
 applySettings(getSettings());
 

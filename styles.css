@@ -1740,6 +1740,18 @@ select:focus {
   line-height: 1.4;
 }
 
+.info-btn {
+  border-radius: 50%;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* HEADER LEFT */
 .header-left {
   display: flex;
@@ -2135,6 +2147,18 @@ select:focus {
   font-size: 11px;
   color: var(--text-muted);
   line-height: 1.4;
+}
+
+.info-btn {
+  border-radius: 50%;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* === CLEAN WHITE LOGIN MOCKUP OVERRIDE === */
@@ -2646,4 +2670,16 @@ select:focus {
   font-size: 11px;
   color: var(--text-muted);
   line-height: 1.4;
+}
+
+.info-btn {
+  border-radius: 50%;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
