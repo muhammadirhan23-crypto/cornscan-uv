@@ -4,8 +4,11 @@ Menjalankan API lokal di http://localhost:8000 dengan CORS aktif.
 Siap dikembangkan untuk integrasi model AI (bakteri/aflatoksin) & ESP32.
 """
 
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import sqlite3
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -22,8 +25,27 @@ def get_conn():
     return conn
 
 
+def hash_password(password: str, salt: str | None = None) -> tuple[str, str]:
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
+    return digest, salt
+
+
 def init_db():
     with get_conn() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                salt TEXT NOT NULL,
+                name TEXT NOT NULL,
+                role TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS scans (
@@ -42,6 +64,13 @@ def init_db():
             )
             """
         )
+        existing = conn.execute("SELECT id FROM users WHERE username = ?", ("irhan",)).fetchone()
+        if not existing:
+            pw_hash, salt = hash_password("123456")
+            conn.execute(
+                "INSERT INTO users (username, password_hash, salt, name, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                ("irhan", pw_hash, salt, "Irhan", "Operator / Mahasiswa", datetime.now(timezone.utc).isoformat()),
+            )
         conn.commit()
 
 
@@ -102,6 +131,55 @@ class CornScanHandler(BaseHTTPRequestHandler):
         if path == "/api/health":
             return self._send_json(200, {"ok": True, "service": "CornScan UV Backend", "db": os.path.basename(DB_PATH)})
 
+        if path == "/api/register":
+            username = str(data.get("username") or "").strip().lower()
+            password = str(data.get("password") or "")
+            name = str(data.get("name") or username).strip()
+            role = str(data.get("role") or "Operator / Mahasiswa").strip()
+
+            if len(username) < 3:
+                return self._send_json(400, {"error": "Username minimal 3 karakter."})
+            if len(password) < 4:
+                return self._send_json(400, {"error": "Kata sandi minimal 4 karakter."})
+
+            pw_hash, salt = hash_password(password)
+            try:
+                with get_conn() as conn:
+                    conn.execute(
+                        "INSERT INTO users (username, password_hash, salt, name, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                        (username, pw_hash, salt, name, role, datetime.now(timezone.utc).isoformat()),
+                    )
+                    conn.commit()
+            except sqlite3.IntegrityError:
+                return self._send_json(409, {"error": "Username sudah terdaftar."})
+
+            return self._send_json(
+                201,
+                {"ok": True, "user": {"username": username, "name": name, "role": role}},
+            )
+
+        if path == "/api/login":
+            username = str(data.get("username") or "").strip().lower()
+            password = str(data.get("password") or "")
+
+            with get_conn() as conn:
+                row = conn.execute(
+                    "SELECT username, password_hash, salt, name, role FROM users WHERE username = ?",
+                    (username,),
+                ).fetchone()
+
+            if not row:
+                return self._send_json(401, {"error": "Username tidak ditemukan."})
+
+            check_hash, _ = hash_password(password, row["salt"])
+            if not hmac.compare_digest(check_hash, row["password_hash"]):
+                return self._send_json(401, {"error": "Kata sandi salah."})
+
+            return self._send_json(
+                200,
+                {"ok": True, "user": {"username": row["username"], "name": row["name"], "role": row["role"]}},
+            )
+
         if path == "/api/history":
             with get_conn() as conn:
                 rows = conn.execute("SELECT * FROM scans ORDER BY id DESC LIMIT 200").fetchall()
@@ -116,6 +194,55 @@ class CornScanHandler(BaseHTTPRequestHandler):
             data = self._read_json()
         except Exception:
             return self._send_json(400, {"error": "Body JSON tidak valid"})
+
+        if path == "/api/register":
+            username = str(data.get("username") or "").strip().lower()
+            password = str(data.get("password") or "")
+            name = str(data.get("name") or username).strip()
+            role = str(data.get("role") or "Operator / Mahasiswa").strip()
+
+            if len(username) < 3:
+                return self._send_json(400, {"error": "Username minimal 3 karakter."})
+            if len(password) < 4:
+                return self._send_json(400, {"error": "Kata sandi minimal 4 karakter."})
+
+            pw_hash, salt = hash_password(password)
+            try:
+                with get_conn() as conn:
+                    conn.execute(
+                        "INSERT INTO users (username, password_hash, salt, name, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                        (username, pw_hash, salt, name, role, datetime.now(timezone.utc).isoformat()),
+                    )
+                    conn.commit()
+            except sqlite3.IntegrityError:
+                return self._send_json(409, {"error": "Username sudah terdaftar."})
+
+            return self._send_json(
+                201,
+                {"ok": True, "user": {"username": username, "name": name, "role": role}},
+            )
+
+        if path == "/api/login":
+            username = str(data.get("username") or "").strip().lower()
+            password = str(data.get("password") or "")
+
+            with get_conn() as conn:
+                row = conn.execute(
+                    "SELECT username, password_hash, salt, name, role FROM users WHERE username = ?",
+                    (username,),
+                ).fetchone()
+
+            if not row:
+                return self._send_json(401, {"error": "Username tidak ditemukan."})
+
+            check_hash, _ = hash_password(password, row["salt"])
+            if not hmac.compare_digest(check_hash, row["password_hash"]):
+                return self._send_json(401, {"error": "Kata sandi salah."})
+
+            return self._send_json(
+                200,
+                {"ok": True, "user": {"username": row["username"], "name": row["name"], "role": row["role"]}},
+            )
 
         if path == "/api/history":
             sample_id = str(data.get("id") or f"JGG-{int(datetime.now().timestamp()) % 10000:04d}")

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0f14" />
   <title>CornScan UV — Skrining Aflatoksin</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=1.2.6" />
+  <link rel="stylesheet" href="styles.css?v=1.2.8" />
 </head>
 <body>
   <!-- LOGIN SCREEN (matches clean CORN-NIR mockup, no database) -->
@@ -22,16 +22,18 @@
       </div>
 
       <div class="login-heading">
-        <h2>Masuk</h2>
-        <p>Silakan masuk ke akun Anda</p>
+        <h2 id="authHeadingTitle">Masuk</h2>
+        <p id="authHeadingDesc">Silakan masuk ke akun Anda</p>
       </div>
+
+      <p id="authMessage" class="auth-message hidden" style="font-size:12.5px;padding:9px 12px;border-radius:10px;background:#fdebec;color:#b42330;border:1px solid #f5c2c7;text-align:center;"></p>
 
       <form id="loginForm" class="login-form">
         <div class="field">
-          <label for="loginUsername">Email atau ID Penguji</label>
+          <label for="loginUsername">Username / ID Penguji</label>
           <div class="input-icon-wrap">
             <span class="input-ic">✉️</span>
-            <input type="text" id="loginUsername" value="irhan" placeholder="irhan atau nama@email.com" />
+            <input type="text" id="loginUsername" value="irhan" placeholder="irhan" required />
           </div>
         </div>
 
@@ -39,7 +41,7 @@
           <label for="loginPin">Kata Sandi</label>
           <div class="input-icon-wrap">
             <span class="input-ic">🔒</span>
-            <input type="password" id="loginPin" placeholder="••••••••••" />
+            <input type="password" id="loginPin" placeholder="••••••••••" required />
             <button type="button" class="toggle-pw" id="btnTogglePw" aria-label="Tampilkan sandi">👁️</button>
           </div>
         </div>
@@ -57,6 +59,43 @@
         <button type="submit" class="btn btn-primary btn-pill btn-full">
           Masuk <span>→</span>
         </button>
+      </form>
+
+      <form id="registerForm" class="login-form hidden">
+        <div class="field">
+          <label for="regName">Nama Lengkap</label>
+          <div class="input-icon-wrap">
+            <span class="input-ic">👤</span>
+            <input type="text" id="regName" placeholder="Nama lengkap Anda" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="regUsername">Username / ID Penguji</label>
+          <div class="input-icon-wrap">
+            <span class="input-ic">✉️</span>
+            <input type="text" id="regUsername" placeholder="mis. budi123" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="regPassword">Kata Sandi (min. 4 karakter)</label>
+          <div class="input-icon-wrap">
+            <span class="input-ic">🔒</span>
+            <input type="password" id="regPassword" placeholder="Buat kata sandi" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="regRole">Peran / Jabatan</label>
+          <div class="input-icon-wrap">
+            <span class="input-ic">🏷️</span>
+            <input type="text" id="regRole" value="Operator / Mahasiswa" placeholder="Operator / Mahasiswa" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-pill btn-full">
+          Buat Akun <span>→</span>
+        </button>
+        <p class="signup-line">
+          Sudah punya akun? <a href="#" id="btnBackToLogin">Masuk</a>
+        </p>
       </form>
 
       <div class="divider"><span>atau</span></div>

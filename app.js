@@ -118,12 +118,108 @@ function showApp(user) {
   espIpInput.value = localStorage.getItem(KEY_ESP_IP) || "http://192.168.4.1/data";
 }
 
-loginForm.addEventListener("submit", (e) => {
+const registerForm = document.getElementById("registerForm");
+const authHeadingTitle = document.getElementById("authHeadingTitle");
+const authHeadingDesc = document.getElementById("authHeadingDesc");
+const authMessage = document.getElementById("authMessage");
+const btnBackToLogin = document.getElementById("btnBackToLogin");
+const KEY_LOCAL_USERS = "cornscan_local_users_v1";
+
+function showAuthMsg(text, isOk = false) {
+  if (!authMessage) return;
+  authMessage.textContent = text;
+  authMessage.classList.remove("hidden");
+  authMessage.style.background = isOk ? "#e7f4ec" : "#fdebec";
+  authMessage.style.color = isOk ? "#164b2c" : "#b42330";
+  authMessage.style.borderColor = isOk ? "#b9dfc6" : "#f5c2c7";
+}
+
+function hideAuthMsg() {
+  authMessage?.classList.add("hidden");
+}
+
+function setAuthMode(mode) {
+  hideAuthMsg();
+  const isReg = mode === "register";
+  loginForm.classList.toggle("hidden", isReg);
+  registerForm?.classList.toggle("hidden", !isReg);
+  if (authHeadingTitle) authHeadingTitle.textContent = isReg ? "Daftar Akun" : "Masuk";
+  if (authHeadingDesc) authHeadingDesc.textContent = isReg ? "Buat akun penguji baru" : "Silakan masuk ke akun Anda";
+}
+
+function getLocalUsers() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(KEY_LOCAL_USERS) || "[]");
+    if (!arr.find((u) => u.username === "irhan")) {
+      arr.push({ username: "irhan", password: "123456", name: "Irhan", role: "Operator / Mahasiswa" });
+    }
+    return arr;
+  } catch {
+    return [{ username: "irhan", password: "123456", name: "Irhan", role: "Operator / Mahasiswa" }];
+  }
+}
+
+loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const raw = document.getElementById("loginUsername").value.trim();
-  const name = raw || "irhan";
-  const role = document.getElementById("loginRole")?.value || "Operator / Mahasiswa";
-  showApp({ name, role });
+  hideAuthMsg();
+  const username = document.getElementById("loginUsername").value.trim().toLowerCase();
+  const password = document.getElementById("loginPin").value;
+
+  if (!username || !password) return showAuthMsg("Isi username dan kata sandi.");
+
+  try {
+    const res = await fetch(`${API_BASE}/api/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) return showAuthMsg(data.error || "Login gagal.");
+    showApp(data.user);
+  } catch {
+    // Fallback lokal jika backend tidak aktif
+    const found = getLocalUsers().find((u) => u.username === username && u.password === password);
+    if (!found) return showAuthMsg("Username atau kata sandi salah (mode lokal).");
+    showApp({ username: found.username, name: found.name, role: found.role });
+  }
+});
+
+registerForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  hideAuthMsg();
+  const name = document.getElementById("regName").value.trim();
+  const username = document.getElementById("regUsername").value.trim().toLowerCase();
+  const password = document.getElementById("regPassword").value;
+  const role = document.getElementById("regRole").value.trim() || "Operator / Mahasiswa";
+
+  if (username.length < 3) return showAuthMsg("Username minimal 3 karakter.");
+  if (password.length < 4) return showAuthMsg("Kata sandi minimal 4 karakter.");
+
+  try {
+    const res = await fetch(`${API_BASE}/api/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, username, password, role }),
+    });
+    const data = await res.json();
+    if (!res.ok) return showAuthMsg(data.error || "Pendaftaran gagal.");
+    showAuthMsg("Akun berhasil dibuat! Silakan masuk.", true);
+    document.getElementById("loginUsername").value = username;
+    document.getElementById("loginPin").value = "";
+    registerForm.reset();
+    setTimeout(() => setAuthMode("login"), 900);
+  } catch {
+    // Fallback lokal jika backend tidak aktif
+    const users = getLocalUsers();
+    if (users.find((u) => u.username === username)) return showAuthMsg("Username sudah terdaftar.");
+    users.push({ username, password, name: name || username, role });
+    localStorage.setItem(KEY_LOCAL_USERS, JSON.stringify(users));
+    showAuthMsg("Akun berhasil dibuat (lokal)! Silakan masuk.", true);
+    document.getElementById("loginUsername").value = username;
+    document.getElementById("loginPin").value = "";
+    registerForm.reset();
+    setTimeout(() => setAuthMode("login"), 900);
+  }
 });
 
 btnGuestLogin.addEventListener("click", () => {
@@ -142,7 +238,7 @@ const btnForgot = document.getElementById("btnForgot");
 if (btnForgot) {
   btnForgot.addEventListener("click", (e) => {
     e.preventDefault();
-    alert("Mode demo lokal: Anda dapat langsung masuk dengan mengisi email/ID penguji apa saja.");
+    alert("Akun default demo:\nUsername: irhan\nKata sandi: 123456\n\nAtau buat akun baru lewat tombol Daftar.");
   });
 }
 
@@ -150,9 +246,14 @@ const btnSignupDemo = document.getElementById("btnSignupDemo");
 if (btnSignupDemo) {
   btnSignupDemo.addEventListener("click", (e) => {
     e.preventDefault();
-    alert("Mode demo lokal: belum ada database pendaftaran. Langsung klik Masuk dengan email/ID Anda.");
+    setAuthMode("register");
   });
 }
+
+btnBackToLogin?.addEventListener("click", (e) => {
+  e.preventDefault();
+  setAuthMode("login");
+});
 
 function handleLogout() {
   if (confirm("Keluar dan ganti operator?")) {
