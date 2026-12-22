@@ -129,26 +129,83 @@ let currentSource = null;
 let lastResult = null;
 let currentUser = null;
 let aiModel = null;
+let aiMeta = null;
 let aiModelLoading = null;
 
-async function ensureAiModel() {
-  if (aiModel) return aiModel;
-  if (typeof tmImage === "undefined") {
-    throw new Error("Library AI (Teachable Machine) belum termuat. Coba refresh halaman.");
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error(`Gagal memuat script: ${src}`));
+    document.head.appendChild(s);
+  });
+}
+
+async function ensureTfReady() {
+  if (typeof tf !== "undefined") return;
+  const cdns = [
+    "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.7.4/dist/tf.min.js",
+    "https://unpkg.com/@tensorflow/tfjs@1.7.4/dist/tf.min.js",
+  ];
+  for (const url of cdns) {
+    try {
+      await loadScript(url);
+      if (typeof tf !== "undefined") return;
+    } catch {}
   }
+  throw new Error("Library TensorFlow.js gagal dimuat. Periksa koneksi internet lalu refresh.");
+}
+
+async function ensureAiModel() {
+  if (aiModel && aiMeta) return { model: aiModel, meta: aiMeta };
   if (!aiModelLoading) {
-    aiModelLoading = tmImage
-      .load("./model/model.json", "./model/metadata.json")
-      .then((m) => {
-        aiModel = m;
-        return m;
-      })
-      .catch((err) => {
-        aiModelLoading = null;
-        throw err;
-      });
+    aiModelLoading = (async () => {
+      await ensureTfReady();
+      const [metaRes, model] = await Promise.all([
+        fetch("./model/metadata.json").then((r) => {
+          if (!r.ok) throw new Error("Gagal membaca model/metadata.json");
+          return r.json();
+        }),
+        tf.loadLayersModel("./model/model.json"),
+      ]);
+      aiMeta = metaRes;
+      aiModel = model;
+      return { model: aiModel, meta: aiMeta };
+    })().catch((err) => {
+      aiModelLoading = null;
+      throw err;
+    });
   }
   return aiModelLoading;
+}
+
+async function predictWithAi(canvas) {
+  const { model, meta } = await ensureAiModel();
+  const size = meta.imageSize || 224;
+  const labels = Array.isArray(meta.labels) ? meta.labels : [];
+
+  // Center-crop ke persegi seperti Teachable Machine
+  const crop = document.createElement("canvas");
+  crop.width = size;
+  crop.height = size;
+  const cctx = crop.getContext("2d");
+  const minSide = Math.min(canvas.width, canvas.height);
+  const sx = (canvas.width - minSide) / 2;
+  const sy = (canvas.height - minSide) / 2;
+  cctx.drawImage(canvas, sx, sy, minSide, minSide, 0, 0, size, size);
+
+  const probs = tf.tidy(() => {
+    const img = tf.browser.fromPixels(crop).toFloat();
+    const normalized = img.div(127.5).sub(1.0).expandDims(0);
+    const out = model.predict(normalized);
+    return out.dataSync();
+  });
+
+  return labels.map((className, i) => ({
+    className,
+    probability: Number(probs[i] ?? 0),
+  }));
 }
 
 function renderAiStatus(msg, isError = false) {
@@ -585,8 +642,7 @@ btnCapture.addEventListener("click", async () => {
   btnCapture.innerHTML = "<span>⏳</span> Menganalisis AI...";
   renderAiStatus("Memuat model AI dan menganalisis gambar jagung...");
   try {
-    const model = await ensureAiModel();
-    aiPredictions = await model.predict(workCanvas);
+    aiPredictions = await predictWithAi(workCanvas);
   } catch (err) {
     aiPredictions = null;
     aiError = err?.message || String(err);
