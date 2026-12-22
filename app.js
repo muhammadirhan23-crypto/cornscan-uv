@@ -128,6 +128,56 @@ let mediaStream = null;
 let currentSource = null;
 let lastResult = null;
 let currentUser = null;
+let aiModel = null;
+let aiModelLoading = null;
+
+async function ensureAiModel() {
+  if (aiModel) return aiModel;
+  if (typeof tmImage === "undefined") return null;
+  if (!aiModelLoading) {
+    aiModelLoading = tmImage
+      .load("./model/model.json", "./model/metadata.json")
+      .then((m) => {
+        aiModel = m;
+        return m;
+      })
+      .catch(() => null);
+  }
+  return aiModelLoading;
+}
+
+function renderAiResult(preds) {
+  const box = document.getElementById("aiResultBox");
+  const topLabel = document.getElementById("aiTopLabel");
+  const bars = document.getElementById("aiBars");
+  if (!box || !topLabel || !bars) return;
+  if (!preds || !preds.length) {
+    box.classList.add("hidden");
+    return;
+  }
+  const sorted = [...preds].sort((a, b) => b.probability - a.probability);
+  const top = sorted[0];
+  topLabel.textContent = `${top.className} (${(top.probability * 100).toFixed(1)}%)`;
+  bars.innerHTML = sorted
+    .map((p) => {
+      const pct = (p.probability * 100).toFixed(1);
+      const lower = p.className.toLowerCase();
+      const cls = lower.includes("jamur") || lower.includes("bakteri") ? (p.probability >= 0.5 ? "danger" : "warn") : "";
+      return `
+        <div class="ai-bar-row">
+          <div class="ai-bar-meta">
+            <span>${p.className}</span>
+            <strong>${pct}%</strong>
+          </div>
+          <div class="ai-bar-track">
+            <div class="ai-bar-fill ${cls}" style="width: ${pct}%"></div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+  box.classList.remove("hidden");
+}
 
 // --- AUTH / LOGIN (NO DB) ---
 function showApp(user) {
@@ -426,8 +476,8 @@ function rgbToHsv(r, g, b) {
   return [h, max === 0 ? 0 : d / max, max];
 }
 
-// --- ANALYZE BGYF ---
-btnCapture.addEventListener("click", () => {
+// --- ANALYZE BGYF + AI ---
+btnCapture.addEventListener("click", async () => {
   if (!currentSource) return;
   const srcW = currentSource === "camera" ? videoEl.videoWidth : previewImg.naturalWidth;
   const srcH = currentSource === "camera" ? videoEl.videoHeight : previewImg.naturalHeight;
@@ -512,11 +562,30 @@ btnCapture.addEventListener("click", () => {
 
   const status = areaPct >= 5 || spots >= 12 ? "TINGGI" : areaPct >= 1.2 || spots >= 4 ? "SEDANG" : "RENDAH";
   repeatCard.classList.add("hidden");
+
+  let aiPredictions = null;
+  const origBtnHtml = btnCapture.innerHTML;
+  btnCapture.disabled = true;
+  btnCapture.innerHTML = "<span>⏳</span> Menganalisis AI...";
+  try {
+    const model = await ensureAiModel();
+    if (model) {
+      aiPredictions = await model.predict(workCanvas);
+    }
+  } catch {
+    aiPredictions = null;
+  } finally {
+    btnCapture.disabled = false;
+    btnCapture.innerHTML = origBtnHtml;
+  }
+
+  renderAiResult(aiPredictions);
+  const topAi = aiPredictions ? [...aiPredictions].sort((a, b) => b.probability - a.probability)[0] : null;
   showResult({
     id: sampleIdInput.value.trim() || `JGG-${Date.now().toString().slice(-4)}`,
     timestamp: new Date().toISOString(),
     operator: currentUser?.name || "Tamu",
-    source: currentSource === "camera" ? "Kamera HP" : "Upload Foto",
+    source: topAi ? `${currentSource === "camera" ? "Kamera HP" : "Upload Foto"} • AI` : currentSource === "camera" ? "Kamera HP" : "Upload Foto",
     areaPct: Number(areaPct.toFixed(2)),
     spots,
     intensityMv: Number(intensityMv.toFixed(1)),
@@ -524,6 +593,9 @@ btnCapture.addEventListener("click", () => {
     hsv: `${(sumH / totalRoi).toFixed(0)}° / ${((sumS / totalRoi) * 100).toFixed(0)}% / ${((sumV / totalRoi) * 100).toFixed(0)}%`,
     thumb: thumbCanvas.toDataURL("image/jpeg", 0.7),
   });
+  if (topAi) {
+    resultNote.textContent = `Deteksi AI: ${topAi.className} (${(topAi.probability * 100).toFixed(1)}%). ${resultNote.textContent}`;
+  }
 });
 
 // --- SIMULATE ESP32 3x MEASUREMENT ---
