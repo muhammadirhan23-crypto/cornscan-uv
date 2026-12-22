@@ -133,7 +133,9 @@ let aiModelLoading = null;
 
 async function ensureAiModel() {
   if (aiModel) return aiModel;
-  if (typeof tmImage === "undefined") return null;
+  if (typeof tmImage === "undefined") {
+    throw new Error("Library AI (Teachable Machine) belum termuat. Coba refresh halaman.");
+  }
   if (!aiModelLoading) {
     aiModelLoading = tmImage
       .load("./model/model.json", "./model/metadata.json")
@@ -141,9 +143,22 @@ async function ensureAiModel() {
         aiModel = m;
         return m;
       })
-      .catch(() => null);
+      .catch((err) => {
+        aiModelLoading = null;
+        throw err;
+      });
   }
   return aiModelLoading;
+}
+
+function renderAiStatus(msg, isError = false) {
+  const box = document.getElementById("aiResultBox");
+  const topLabel = document.getElementById("aiTopLabel");
+  const bars = document.getElementById("aiBars");
+  if (!box || !topLabel || !bars) return;
+  box.classList.remove("hidden");
+  topLabel.textContent = isError ? "Gagal memuat AI" : "Memproses...";
+  bars.innerHTML = `<p style="font-size:12px;color:${isError ? "var(--danger)" : "var(--text-muted)"};">${msg}</p>`;
 }
 
 function renderAiResult(preds) {
@@ -564,22 +579,28 @@ btnCapture.addEventListener("click", async () => {
   repeatCard.classList.add("hidden");
 
   let aiPredictions = null;
+  let aiError = null;
   const origBtnHtml = btnCapture.innerHTML;
   btnCapture.disabled = true;
   btnCapture.innerHTML = "<span>⏳</span> Menganalisis AI...";
+  renderAiStatus("Memuat model AI dan menganalisis gambar jagung...");
   try {
     const model = await ensureAiModel();
-    if (model) {
-      aiPredictions = await model.predict(workCanvas);
-    }
-  } catch {
+    aiPredictions = await model.predict(workCanvas);
+  } catch (err) {
     aiPredictions = null;
+    aiError = err?.message || String(err);
+    console.error("AI error:", err);
   } finally {
     btnCapture.disabled = false;
     btnCapture.innerHTML = origBtnHtml;
   }
 
-  renderAiResult(aiPredictions);
+  if (aiPredictions && aiPredictions.length) {
+    renderAiResult(aiPredictions);
+  } else {
+    renderAiStatus(aiError || "Model AI tidak mengembalikan hasil.", true);
+  }
   const topAi = aiPredictions ? [...aiPredictions].sort((a, b) => b.probability - a.probability)[0] : null;
   showResult({
     id: sampleIdInput.value.trim() || `JGG-${Date.now().toString().slice(-4)}`,
