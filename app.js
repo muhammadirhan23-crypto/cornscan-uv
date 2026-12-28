@@ -735,23 +735,23 @@ btnCapture.addEventListener("click", async () => {
   const variance = totalPixels > 0 ? Math.max(0, lumSqSum / totalPixels - avgLum * avgLum) : 0;
   const contrast = Math.sqrt(variance);
 
-  if (avgLum < 25) {
+  if (avgLum < 55) {
     clearOverlay();
     resultCard.classList.add("hidden");
     repeatCard.classList.add("hidden");
     showCornAlert(
       "Foto Terlalu Gelap",
-      "Cahaya terlalu redup untuk dianalisis AI. Nyalakan pencahayaan / UV 365 nm dan arahkan kamera tepat ke sampel jagung."
+      `Kecerahan foto hanya ${avgLum.toFixed(0)}/255 (terlalu redup untuk dianalisis AI). Nyalakan pencahayaan / UV 365 nm dan arahkan kamera tepat ke sampel jagung.`
     );
     return;
   }
-  if (contrast < 10) {
+  if (contrast < 18) {
     clearOverlay();
     resultCard.classList.add("hidden");
     repeatCard.classList.add("hidden");
     showCornAlert(
       "Foto Tidak Jelas",
-      "Gambar terlihat polos atau kamera tertutup. Pastikan biji jagung terlihat jelas di dalam kotak scan."
+      `Gambar terlihat polos, blur, atau kamera tertutup (kontras ${contrast.toFixed(0)}). Pastikan biji jagung terlihat jelas di dalam kotak scan.`
     );
     return;
   }
