@@ -160,52 +160,86 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-header">
-            <h3>Distribusi Status Skrining</h3>
-          </div>
-          <div class="bar-chart">
-            <div class="bar-row">
-              <span class="bar-label">Rendah</span>
-              <div class="bar-track"><div class="bar-fill low" id="barLow" style="width: 0%"></div></div>
-              <span class="bar-count" id="cntLow">0</span>
-            </div>
-            <div class="bar-row">
-              <span class="bar-label">Sedang</span>
-              <div class="bar-track"><div class="bar-fill mid" id="barMid" style="width: 0%"></div></div>
-              <span class="bar-count" id="cntMid">0</span>
-            </div>
-            <div class="bar-row">
-              <span class="bar-label">Tinggi</span>
-              <div class="bar-track"><div class="bar-fill high" id="barHigh" style="width: 0%"></div></div>
-              <span class="bar-count" id="cntHigh">0</span>
-            </div>
-          </div>
-        </div>
+        <details class="card" id="homeChartsDetails">
+          <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:15px;">
+            <span>📊 Statistik &amp; Grafik Pengukuran</span>
+            <span class="mono" style="font-size:12px;opacity:0.75;">Tampilkan ▾</span>
+          </summary>
 
-        <div class="card">
-          <div class="card-header">
-            <h3>Grafik Perkembangan Pengukuran</h3>
-            <span class="mono" id="chartSummary">0 sampel</span>
+          <div style="margin-top:14px;">
+            <div class="card-header">
+              <h3>Distribusi Status Skrining</h3>
+            </div>
+            <div class="bar-chart">
+              <div class="bar-row">
+                <span class="bar-label">Rendah</span>
+                <div class="bar-track"><div class="bar-fill low" id="barLow" style="width: 0%"></div></div>
+                <span class="bar-count" id="cntLow">0</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label">Sedang</span>
+                <div class="bar-track"><div class="bar-fill mid" id="barMid" style="width: 0%"></div></div>
+                <span class="bar-count" id="cntMid">0</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label">Tinggi</span>
+                <div class="bar-track"><div class="bar-fill high" id="barHigh" style="width: 0%"></div></div>
+                <span class="bar-count" id="cntHigh">0</span>
+              </div>
+            </div>
           </div>
-          <p class="card-desc">Intensitas fluoresensi (ΔV mV) per sampel terbaru.</p>
-          <div class="chart-wrap">
-            <canvas id="intensityChart" height="165"></canvas>
-            <p class="muted-center hidden" id="chartEmpty">Belum ada data pengukuran untuk ditampilkan.</p>
-          </div>
-        </div>
 
-        <div class="card">
+          <div style="margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);">
+            <div class="card-header">
+              <h3>Grafik Perkembangan Pengukuran</h3>
+              <span class="mono" id="chartSummary">0 sampel</span>
+            </div>
+            <p class="card-desc">Intensitas fluoresensi (ΔV mV) per sampel terbaru.</p>
+            <div class="chart-wrap">
+              <canvas id="intensityChart" height="165"></canvas>
+              <p class="muted-center hidden" id="chartEmpty">Belum ada data pengukuran untuk ditampilkan.</p>
+            </div>
+          </div>
+        </details>
+
+        <!-- Gabungan Koneksi & Monitor Alat (ESP32) -->
+        <div class="card monitor-card" id="espMonitorCard">
           <div class="card-header">
-            <h3>Koneksi Perangkat (ESP32)</h3>
-            <span class="mono" id="espStatusText">Belum terhubung</span>
+            <h3>Koneksi &amp; Monitor Alat (ESP32)</h3>
+            <span class="status-pill monitor-pill" id="espLiveBadge">Offline</span>
           </div>
           <p class="card-desc">
-            Sambungkan ke hotspot Wi-Fi ESP32 (<code>192.168.4.1</code>) atau gunakan simulasi untuk demo tanpa alat fisik.
+            Sambungkan ke hotspot Wi-Fi ESP32 (<code>192.168.4.1</code>) atau Bluetooth (BLE) untuk pembacaan langsung pengganti LCD, atau gunakan simulasi.
           </p>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <span class="metric-label">Tegangan (ΔV)</span>
+              <span class="metric-value monitor-value-lg" id="monDeltaV">0.0 mV</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Status Risiko</span>
+              <span class="metric-value" id="monRisk">—</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Lampu UV 365 nm</span>
+              <span class="metric-value small" id="monUv">Mati</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Tutup Pengaman</span>
+              <span class="metric-value small" id="monLid">Tertutup</span>
+            </div>
+          </div>
           <div class="btn-grid">
-            <button class="btn btn-secondary btn-sm" id="btnQuickSim">⚡ Simulasi 3× Ukur</button>
-            <button class="btn btn-secondary btn-sm" data-goto="tab-guide">⚙ Pengaturan IP</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnEspWifiLive">📶 Hubungkan Wi-Fi</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnEspBle">🔵 Hubungkan Bluetooth</button>
+          </div>
+          <div class="btn-grid" style="margin-top:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnEspMonSim">⚡ Tes Simulasi Live</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnQuickSim">⚡ Simulasi 3× Ukur</button>
+          </div>
+          <div class="btn-grid" style="margin-top:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" data-goto="tab-guide">⚙ Pengaturan IP</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnEspUseResult" disabled>📊 Pakai ke Hasil</button>
           </div>
         </div>
 
@@ -274,43 +308,6 @@
           <input type="range" id="sensitivitySlider" min="1" max="5" step="1" value="3" class="slider" />
           <div class="slider-labels">
             <span>Rendah</span><span>Sedang</span><span>Tinggi</span>
-          </div>
-        </div>
-
-        <!-- Monitor Alat ESP32 (Pengganti LCD: Wi-Fi & Bluetooth) -->
-        <div class="card monitor-card" id="espMonitorCard">
-          <div class="card-header">
-            <h3>Monitor Alat (ESP32)</h3>
-            <span class="status-pill monitor-pill" id="espLiveBadge">Offline</span>
-          </div>
-          <p class="card-desc">
-            Tampilan pembacaan langsung dari alat pengganti LCD melalui Wi-Fi atau Bluetooth (BLE).
-          </p>
-          <div class="metrics-grid">
-            <div class="metric-box">
-              <span class="metric-label">Tegangan (ΔV)</span>
-              <span class="metric-value monitor-value-lg" id="monDeltaV">0.0 mV</span>
-            </div>
-            <div class="metric-box">
-              <span class="metric-label">Status Risiko</span>
-              <span class="metric-value" id="monRisk">—</span>
-            </div>
-            <div class="metric-box">
-              <span class="metric-label">Lampu UV 365 nm</span>
-              <span class="metric-value small" id="monUv">Mati</span>
-            </div>
-            <div class="metric-box">
-              <span class="metric-label">Tutup Pengaman</span>
-              <span class="metric-value small" id="monLid">Tertutup</span>
-            </div>
-          </div>
-          <div class="btn-grid">
-            <button type="button" class="btn btn-secondary btn-sm" id="btnEspWifiLive">📶 Hubungkan Wi-Fi</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btnEspBle">🔵 Hubungkan Bluetooth</button>
-          </div>
-          <div class="btn-grid" style="margin-top:8px;">
-            <button type="button" class="btn btn-secondary btn-sm" id="btnEspMonSim">⚡ Tes Simulasi Live</button>
-            <button type="button" class="btn btn-primary btn-sm" id="btnEspUseResult" disabled>📊 Pakai ke Hasil</button>
           </div>
         </div>
 

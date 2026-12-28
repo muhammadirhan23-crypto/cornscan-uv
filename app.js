@@ -1692,6 +1692,7 @@ btnEspUseResult?.addEventListener("click", () => {
   const readings = Array.isArray(latestEspPayload.ulangan) && latestEspPayload.ulangan.length
     ? latestEspPayload.ulangan
     : [mv, mv, mv];
+  switchTab("tab-scan");
   showRepeatAndResult(readings, `ESP32 (${latestEspMode || "Live"})`);
 });
 
