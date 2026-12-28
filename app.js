@@ -1107,6 +1107,7 @@ function renderHistory() {
             <label>ELISA (µg/kg):</label>
             <input type="number" step="0.1" value="${item.elisa ?? ""}" placeholder="Hasil lab" data-idx="${idx}" class="elisa-input" />
             <button class="btn btn-sm btn-secondary save-elisa-btn" data-idx="${idx}">Simpan</button>
+            <button type="button" class="btn btn-sm btn-danger delete-item-btn" data-idx="${idx}" title="Hapus sampel ini">🗑️</button>
           </div>
         </div>
       `;
@@ -1129,6 +1130,33 @@ function renderHistory() {
       }
       renderHistory();
       renderDashboard();
+    });
+  });
+
+  document.querySelectorAll(".delete-item-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.idx);
+      const all = getHistory();
+      const target = all[i];
+      if (!target) return;
+      showCornConfirm({
+        title: `Hapus ${target.id}?`,
+        desc: `Data pengukuran ${target.id} (${target.intensityMv} mV • ${target.status}) akan dihapus dari riwayat.`,
+        confirmText: "Ya, Hapus",
+        onConfirm: () => {
+          all.splice(i, 1);
+          localStorage.setItem(KEY_HISTORY, JSON.stringify(all));
+          if (target.dbId) {
+            fetch(`${SUPABASE_URL}/rest/v1/scans?id=eq.${target.dbId}`, {
+              method: "DELETE",
+              headers: sbHeaders(),
+            }).catch(() => {});
+          }
+          renderHistory();
+          renderDashboard();
+          showCornAlert("Data Dihapus", `Sampel ${target.id} berhasil dihapus dari riwayat.`);
+        },
+      });
     });
   });
 }
