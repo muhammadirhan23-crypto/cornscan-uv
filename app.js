@@ -387,7 +387,7 @@ const btnForgot = document.getElementById("btnForgot");
 if (btnForgot) {
   btnForgot.addEventListener("click", (e) => {
     e.preventDefault();
-    alert("Akun default demo:\nUsername: irhan\nKata sandi: 123456\n\nAtau buat akun baru lewat tombol Daftar.");
+    showCornAlert("Akun Default Demo", "Username: irhan\nKata sandi: 123456\n\nAtau buat akun baru lewat tombol Daftar.");
   });
 }
 
@@ -427,6 +427,9 @@ function showCornConfirm({ title, desc, confirmText = "Ya, Lanjutkan", onConfirm
     if (confirm(title)) onConfirm?.();
     return;
   }
+  if (cornModalCancel) cornModalCancel.style.display = "";
+  const actionsEl = cornModal.querySelector(".corn-modal-actions");
+  if (actionsEl) actionsEl.style.gridTemplateColumns = "1fr 1fr";
   if (cornModalTitle) cornModalTitle.textContent = title;
   if (cornModalDesc) cornModalDesc.textContent = desc;
   if (cornModalConfirm) cornModalConfirm.textContent = confirmText;
@@ -446,6 +449,28 @@ function showCornConfirm({ title, desc, confirmText = "Ya, Lanjutkan", onConfirm
   cornModalCancel?.addEventListener("click", onCancel);
   cornModalBackdrop?.addEventListener("click", onCancel);
   cornModalConfirm?.addEventListener("click", onOk);
+}
+
+function showCornAlert(title, desc = "", buttonText = "OK") {
+  if (!cornModal) {
+    alert(desc ? `${title}\n\n${desc}` : title);
+    return;
+  }
+  if (cornModalCancel) cornModalCancel.style.display = "none";
+  const actionsEl = cornModal.querySelector(".corn-modal-actions");
+  if (actionsEl) actionsEl.style.gridTemplateColumns = "1fr";
+  if (cornModalTitle) cornModalTitle.textContent = title;
+  if (cornModalDesc) cornModalDesc.textContent = desc || "";
+  if (cornModalConfirm) cornModalConfirm.textContent = buttonText;
+  cornModal.classList.remove("hidden");
+
+  const close = () => {
+    cornModal.classList.add("hidden");
+    cornModalBackdrop?.removeEventListener("click", close);
+    cornModalConfirm?.removeEventListener("click", close);
+  };
+  cornModalBackdrop?.addEventListener("click", close);
+  cornModalConfirm?.addEventListener("click", close);
 }
 
 function handleLogout() {
@@ -614,7 +639,7 @@ btnStartCam.addEventListener("click", async () => {
     btnCapture.disabled = false;
     btnStartCam.innerHTML = "<span>⏹</span> Tutup";
   } catch {
-    alert("Kamera tidak dapat diakses. Gunakan tombol 'Upload Foto'.");
+    showCornAlert("Kamera Tidak Dapat Diakses", "Gunakan tombol 'Upload Foto' untuk memilih gambar jagung.");
   }
 });
 
@@ -830,7 +855,7 @@ btnFetchEsp.addEventListener("click", async () => {
     connBadge.className = "badge-conn offline";
     connBadge.textContent = "OFFLINE";
     espStatusText.textContent = "Gagal terhubung";
-    alert(`Tidak dapat terhubung ke ESP32 (${url}).\nPastikan HP terhubung ke Wi-Fi ESP32 atau gunakan tombol 'Demo ESP32 (3×)'.`);
+    showCornAlert("Gagal Terhubung ke ESP32", `Tidak dapat terhubung ke ${url}. Pastikan HP terhubung ke Wi-Fi ESP32 atau gunakan tombol 'Demo ESP32 (3×)'.`);
   }
 });
 
@@ -973,7 +998,7 @@ function showResult(res) {
 btnSaveResult.addEventListener("click", () => {
   if (!lastResult) return;
   saveResultToHistory(lastResult);
-  alert(`Hasil ${lastResult.id} tersimpan ke Riwayat!`);
+  showCornAlert("Berhasil Disimpan", `Hasil ${lastResult.id} tersimpan ke Riwayat!`);
 });
 
 btnResetScan.addEventListener("click", () => {
@@ -1113,7 +1138,7 @@ filterStatus.addEventListener("change", renderHistory);
 
 btnExportCsv.addEventListener("click", () => {
   const list = getHistory();
-  if (!list.length) return alert("Belum ada data.");
+  if (!list.length) return showCornAlert("Belum Ada Data", "Belum ada riwayat pengukuran untuk diekspor.");
   const header = "ID_Sampel,Waktu,Operator,Sumber,Luas_BGYF_Pct,Jumlah_Titik,Intensitas_mV,ELISA_ug_kg,Status\n";
   const rows = list
     .map((r) => `"${r.id}","${r.timestamp}","${r.operator || ""}","${r.source}",${r.areaPct ?? ""},${r.spots ?? ""},${r.intensityMv},${r.elisa ?? ""},"${r.status}"`)
@@ -1202,23 +1227,29 @@ btnPrintReport.addEventListener("click", () => {
 });
 
 btnClearHistory.addEventListener("click", () => {
-  if (confirm("Hapus semua riwayat?")) {
-    localStorage.removeItem(KEY_HISTORY);
-    renderHistory();
-    renderDashboard();
-  }
+  showCornConfirm({
+    title: "Hapus Semua Riwayat?",
+    desc: "Seluruh data pengukuran yang tersimpan akan dihapus permanen.",
+    confirmText: "Ya, Hapus",
+    onConfirm: () => {
+      localStorage.removeItem(KEY_HISTORY);
+      renderHistory();
+      renderDashboard();
+      showCornAlert("Riwayat Dihapus", "Semua riwayat pengukuran telah dibersihkan.");
+    },
+  });
 });
 
 // --- GUIDE / ESP IP / CHECKLIST T1-T8 ---
 btnSaveEspIp.addEventListener("click", () => {
   localStorage.setItem(KEY_ESP_IP, espIpInput.value.trim());
-  alert("Alamat IP ESP32 disimpan.");
+  showCornAlert("IP Disimpan", "Alamat IP ESP32 berhasil disimpan.");
 });
 
 btnSaveEsp.addEventListener("click", () => {
   const id = espSampleId.value.trim();
   const dv = parseFloat(espDeltaV.value);
-  if (!id || Number.isNaN(dv)) return alert("Isi ID Sampel dan ΔV (mV).");
+  if (!id || Number.isNaN(dv)) return showCornAlert("Data Belum Lengkap", "Isi ID Sampel dan ΔV (mV) terlebih dahulu.");
   const list = getHistory();
   list.unshift({
     id, timestamp: new Date().toISOString(), operator: currentUser?.name || "Tamu",
@@ -1228,7 +1259,7 @@ btnSaveEsp.addEventListener("click", () => {
   localStorage.setItem(KEY_HISTORY, JSON.stringify(list));
   espSampleId.value = ""; espDeltaV.value = "";
   renderDashboard();
-  alert(`Data ${id} tersimpan.`);
+  showCornAlert("Berhasil Disimpan", `Data ${id} tersimpan.`);
 });
 
 function renderChecklist() {
@@ -1364,7 +1395,7 @@ btnSaveProfile?.addEventListener("click", () => {
   welcomeName.textContent = name;
   welcomeRole.textContent = role;
   syncSettingsModal();
-  alert("Profil akun diperbarui.");
+  showCornAlert("Profil Diperbarui", "Profil akun Anda berhasil diperbarui.");
 });
 
 btnSettingsLogout?.addEventListener("click", () => {
@@ -1402,23 +1433,35 @@ btnSaveSettingsEsp?.addEventListener("click", () => {
   const ip = setEspIp.value.trim() || "http://192.168.4.1/data";
   localStorage.setItem(KEY_ESP_IP, ip);
   if (espIpInput) espIpInput.value = ip;
-  alert("Alamat IP ESP32 disimpan.");
+  showCornAlert("IP Disimpan", "Alamat IP ESP32 berhasil disimpan.");
 });
 
 btnResetSettings?.addEventListener("click", () => {
-  if (confirm("Kembalikan semua pengaturan ke default?")) {
-    saveSettings({ ...DEFAULT_SETTINGS });
-    syncSettingsModal();
-  }
+  showCornConfirm({
+    title: "Reset Pengaturan?",
+    desc: "Kembalikan semua pengaturan aplikasi ke nilai default?",
+    confirmText: "Ya, Reset",
+    onConfirm: () => {
+      saveSettings({ ...DEFAULT_SETTINGS });
+      syncSettingsModal();
+      showCornAlert("Pengaturan Direset", "Semua pengaturan kembali ke default.");
+    },
+  });
 });
 
 btnSettingsClearHistory?.addEventListener("click", () => {
-  if (confirm("Hapus semua riwayat pengukuran?")) {
-    localStorage.removeItem(KEY_HISTORY);
-    renderHistory();
-    renderDashboard();
-    syncSettingsModal();
-  }
+  showCornConfirm({
+    title: "Hapus Semua Riwayat?",
+    desc: "Seluruh data riwayat pengukuran akan dihapus permanen.",
+    confirmText: "Ya, Hapus",
+    onConfirm: () => {
+      localStorage.removeItem(KEY_HISTORY);
+      renderHistory();
+      renderDashboard();
+      syncSettingsModal();
+      showCornAlert("Riwayat Dihapus", "Semua riwayat pengukuran telah dibersihkan.");
+    },
+  });
 });
 
 // --- INFO / CARA PEMAKAIAN MODAL ---
@@ -1709,7 +1752,7 @@ btnEspWifiLive?.addEventListener("click", async () => {
     }, 1500);
   } catch {
     const url = localStorage.getItem(KEY_ESP_IP) || "http://192.168.4.1/data";
-    alert(`Gagal terhubung ke Wi-Fi ESP32 (${url}).\nPastikan HP terhubung ke hotspot ESP32, atau gunakan koneksi Bluetooth (BLE).`);
+    showCornAlert("Gagal Terhubung Wi-Fi", `Tidak dapat terhubung ke ESP32 (${url}). Pastikan HP terhubung ke hotspot ESP32, atau gunakan koneksi Bluetooth (BLE).`);
   }
 });
 
@@ -1724,7 +1767,7 @@ btnEspBle?.addEventListener("click", async () => {
     return;
   }
   if (!navigator.bluetooth) {
-    alert("Browser ini belum mendukung Web Bluetooth. Gunakan Chrome di Android atau Laptop (HTTPS), atau gunakan mode Wi-Fi.");
+    showCornAlert("Bluetooth Tidak Didukung", "Browser ini belum mendukung Web Bluetooth. Gunakan Chrome di Android atau Laptop (HTTPS), atau gunakan mode Wi-Fi.");
     return;
   }
   try {
@@ -1760,7 +1803,7 @@ btnEspBle?.addEventListener("click", async () => {
     }
   } catch (err) {
     if (err?.name !== "NotFoundError") {
-      alert(`Gagal menghubungkan Bluetooth: ${err?.message || err}`);
+      showCornAlert("Gagal Menghubungkan Bluetooth", `${err?.message || err}`);
     }
   }
 });
