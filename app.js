@@ -848,10 +848,9 @@ btnCapture.addEventListener("click", async () => {
   }
   const topAi = aiPredictions ? [...aiPredictions].sort((a, b) => b.probability - a.probability)[0] : null;
   if (topAi && topAi.probability < 0.55) {
-    const pct = (topAi.probability * 100).toFixed(1);
     showCornAlert(
       "Hasil AI Kurang Yakin",
-      `Tingkat keyakinan tertinggi hanya ${pct}% (${topAi.className}). Pastikan objek di dalam kotak scan adalah jagung dengan pencahayaan jelas (bukan benda lain atau foto blur).`
+      "Pastikan objek di dalam kotak scan adalah jagung dengan pencahayaan jelas (bukan benda lain atau foto blur)."
     );
   }
   showResult({
