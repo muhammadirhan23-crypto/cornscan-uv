@@ -141,6 +141,47 @@
           <button class="btn btn-primary btn-sm" data-goto="tab-scan">Mulai Scan →</button>
         </div>
 
+        <!-- Gabungan Koneksi & Monitor Alat (ESP32) -->
+        <div class="card monitor-card" id="espMonitorCard">
+          <div class="card-header">
+            <h3>Koneksi &amp; Monitor Alat (ESP32)</h3>
+            <span class="status-pill monitor-pill" id="espLiveBadge">Offline</span>
+          </div>
+          <p class="card-desc">
+            Sambungkan ke hotspot Wi-Fi ESP32 (<code>192.168.4.1</code>) atau Bluetooth (BLE) untuk pembacaan langsung pengganti LCD, atau gunakan simulasi.
+          </p>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <span class="metric-label">Tegangan (ΔV)</span>
+              <span class="metric-value monitor-value-lg" id="monDeltaV">0.0 mV</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Status Risiko</span>
+              <span class="metric-value" id="monRisk">—</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Lampu UV 365 nm</span>
+              <span class="metric-value small" id="monUv">Mati</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Tutup Pengaman</span>
+              <span class="metric-value small" id="monLid">Tertutup</span>
+            </div>
+          </div>
+          <div class="btn-grid">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnEspWifiLive">📶 Hubungkan Wi-Fi</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnEspBle">🔵 Hubungkan Bluetooth</button>
+          </div>
+          <div class="btn-grid" style="margin-top:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnEspMonSim">⚡ Tes Simulasi Live</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnQuickSim">⚡ Simulasi 3× Ukur</button>
+          </div>
+          <div class="btn-grid" style="margin-top:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" data-goto="tab-guide">⚙ Pengaturan IP</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnEspUseResult" disabled>📊 Pakai ke Hasil</button>
+          </div>
+        </div>
+
         <div class="stats-grid">
           <div class="stat-card">
             <span class="stat-label">Total Sampel</span>
@@ -201,47 +242,6 @@
             </div>
           </div>
         </details>
-
-        <!-- Gabungan Koneksi & Monitor Alat (ESP32) -->
-        <div class="card monitor-card" id="espMonitorCard">
-          <div class="card-header">
-            <h3>Koneksi &amp; Monitor Alat (ESP32)</h3>
-            <span class="status-pill monitor-pill" id="espLiveBadge">Offline</span>
-          </div>
-          <p class="card-desc">
-            Sambungkan ke hotspot Wi-Fi ESP32 (<code>192.168.4.1</code>) atau Bluetooth (BLE) untuk pembacaan langsung pengganti LCD, atau gunakan simulasi.
-          </p>
-          <div class="metrics-grid">
-            <div class="metric-box">
-              <span class="metric-label">Tegangan (ΔV)</span>
-              <span class="metric-value monitor-value-lg" id="monDeltaV">0.0 mV</span>
-            </div>
-            <div class="metric-box">
-              <span class="metric-label">Status Risiko</span>
-              <span class="metric-value" id="monRisk">—</span>
-            </div>
-            <div class="metric-box">
-              <span class="metric-label">Lampu UV 365 nm</span>
-              <span class="metric-value small" id="monUv">Mati</span>
-            </div>
-            <div class="metric-box">
-              <span class="metric-label">Tutup Pengaman</span>
-              <span class="metric-value small" id="monLid">Tertutup</span>
-            </div>
-          </div>
-          <div class="btn-grid">
-            <button type="button" class="btn btn-secondary btn-sm" id="btnEspWifiLive">📶 Hubungkan Wi-Fi</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btnEspBle">🔵 Hubungkan Bluetooth</button>
-          </div>
-          <div class="btn-grid" style="margin-top:8px;">
-            <button type="button" class="btn btn-secondary btn-sm" id="btnEspMonSim">⚡ Tes Simulasi Live</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btnQuickSim">⚡ Simulasi 3× Ukur</button>
-          </div>
-          <div class="btn-grid" style="margin-top:8px;">
-            <button type="button" class="btn btn-secondary btn-sm" data-goto="tab-guide">⚙ Pengaturan IP</button>
-            <button type="button" class="btn btn-primary btn-sm" id="btnEspUseResult" disabled>📊 Pakai ke Hasil</button>
-          </div>
-        </div>
 
         <div class="disclaimer-banner">
           <strong>Catatan CD-3:</strong> Hasil alat berupa respons fluoresensi relatif (skrining awal BGYF), bukan kadar aflatoksin pasti atau keputusan keamanan pakan sebelum divalidasi ELISA.
