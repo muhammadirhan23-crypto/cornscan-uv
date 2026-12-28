@@ -725,7 +725,9 @@ btnCapture.addEventListener("click", async () => {
   }
 
   if (aiPredictions && aiPredictions.length) {
+    latestAiPredictions = aiPredictions;
     renderAiResult(aiPredictions);
+    updateEspAiDisplay(latestEspPayload?.delta_v ?? intensityMv);
   } else {
     renderAiStatus(aiError || "Model AI tidak mengembalikan hasil.", true);
   }
@@ -1542,9 +1544,12 @@ const monDeltaV = document.getElementById("monDeltaV");
 const monRisk = document.getElementById("monRisk");
 const monUv = document.getElementById("monUv");
 const monLid = document.getElementById("monLid");
+const monAiStatus = document.getElementById("monAiStatus");
+const monAiDetail = document.getElementById("monAiDetail");
 const btnEspWifiLive = document.getElementById("btnEspWifiLive");
 const btnEspBle = document.getElementById("btnEspBle");
 const btnEspMonSim = document.getElementById("btnEspMonSim");
+const btnEspAiCheck = document.getElementById("btnEspAiCheck");
 const btnEspUseResult = document.getElementById("btnEspUseResult");
 
 const BLE_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
@@ -1554,6 +1559,29 @@ let wifiPollTimer = null;
 let bleDevice = null;
 let latestEspPayload = null;
 let latestEspMode = null;
+let latestAiPredictions = null;
+
+function updateEspAiDisplay(mv = 0) {
+  if (!monAiStatus || !monAiDetail) return;
+  const sensorRisk = mv >= 450 ? "TINGGI" : mv >= 180 ? "SEDANG" : "RENDAH";
+  if (latestAiPredictions && latestAiPredictions.length) {
+    const top = [...latestAiPredictions].sort((a, b) => b.probability - a.probability)[0];
+    const pct = (top.probability * 100).toFixed(1);
+    const hasSensor = !!latestEspPayload;
+    monAiStatus.textContent = `${top.className} (${pct}%)`;
+    monAiDetail.textContent = hasSensor
+      ? `Gabungan AI visual (${top.className} ${pct}%) + sensor ESP32 ΔV ${Number(latestEspPayload.delta_v).toFixed(1)} mV (risiko ${sensorRisk}).`
+      : `Hasil AI visual terakhir: ${top.className} (${pct}%). Hubungkan ESP32 untuk validasi tegangan ΔV.`;
+    return;
+  }
+  if (latestEspPayload) {
+    monAiStatus.textContent = `Estimasi Sensor: ${sensorRisk}`;
+    monAiDetail.textContent = `ΔV ${Number(mv).toFixed(1)} mV terbaca dari ${latestEspMode || "ESP32"}. Klik "Scan dengan AI" untuk menggabungkan dengan deteksi kamera.`;
+  } else {
+    monAiStatus.textContent = "Menunggu data";
+    monAiDetail.textContent = "Hubungkan ESP32 atau lakukan Scan AI agar hasil sensor dan kamera digabung otomatis.";
+  }
+}
 
 function updateEspMonitor(payload, modeLabel = "Live") {
   const mv = Number(payload?.delta_v ?? 0);
@@ -1584,6 +1612,7 @@ function updateEspMonitor(payload, modeLabel = "Live") {
   }
   if (espStatusText) espStatusText.textContent = `Terhubung (${modeLabel})`;
   if (btnEspUseResult) btnEspUseResult.disabled = false;
+  updateEspAiDisplay(mv);
 }
 
 function stopWifiLive() {
@@ -1686,6 +1715,13 @@ btnEspMonSim?.addEventListener("click", () => {
   updateEspMonitor({ delta_v: mv, uv_on: true, lid_closed: true }, "Simulasi Live");
 });
 
+btnEspAiCheck?.addEventListener("click", () => {
+  switchTab("tab-scan");
+  if (latestEspPayload) {
+    renderAiStatus(`Data ESP32 aktif (ΔV ${Number(latestEspPayload.delta_v).toFixed(1)} mV). Ambil foto atau unggah gambar jagung lalu tekan "Scan & Analisis BGYF" untuk menggabungkan dengan AI.`);
+  }
+});
+
 btnEspUseResult?.addEventListener("click", () => {
   if (!latestEspPayload) return;
   const mv = latestEspPayload.delta_v;
@@ -1694,6 +1730,9 @@ btnEspUseResult?.addEventListener("click", () => {
     : [mv, mv, mv];
   switchTab("tab-scan");
   showRepeatAndResult(readings, `ESP32 (${latestEspMode || "Live"})`);
+  if (latestAiPredictions && latestAiPredictions.length) {
+    renderAiResult(latestAiPredictions);
+  }
 });
 
 // Apply saved theme & preferences on startup
