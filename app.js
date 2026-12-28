@@ -1319,6 +1319,165 @@ if (currentUser && !localStorage.getItem(KEY_TOUR_SEEN)) {
   setTimeout(startTour, 600);
 }
 
+// --- MONITOR ALAT ESP32 (PENGGANTI LCD: WI-FI & BLUETOOTH) ---
+const espLiveBadge = document.getElementById("espLiveBadge");
+const monDeltaV = document.getElementById("monDeltaV");
+const monRisk = document.getElementById("monRisk");
+const monUv = document.getElementById("monUv");
+const monLid = document.getElementById("monLid");
+const btnEspWifiLive = document.getElementById("btnEspWifiLive");
+const btnEspBle = document.getElementById("btnEspBle");
+const btnEspMonSim = document.getElementById("btnEspMonSim");
+const btnEspUseResult = document.getElementById("btnEspUseResult");
+
+const BLE_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const BLE_TX_CHAR_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+let wifiPollTimer = null;
+let bleDevice = null;
+let latestEspPayload = null;
+let latestEspMode = null;
+
+function updateEspMonitor(payload, modeLabel = "Live") {
+  const mv = Number(payload?.delta_v ?? 0);
+  const risk = mv >= 450 ? "TINGGI" : mv >= 180 ? "SEDANG" : "RENDAH";
+  const uvOn = payload?.uv_on !== undefined ? !!payload.uv_on : true;
+  const lidClosed = payload?.lid_closed !== undefined ? !!payload.lid_closed : true;
+
+  latestEspPayload = {
+    delta_v: Number(mv.toFixed(1)),
+    ulangan: Array.isArray(payload?.ulangan) ? payload.ulangan : null,
+    uv_on: uvOn,
+    lid_closed: lidClosed,
+  };
+  latestEspMode = modeLabel;
+
+  if (monDeltaV) monDeltaV.textContent = `${mv.toFixed(1)} mV`;
+  if (monRisk) monRisk.textContent = risk;
+  if (monUv) monUv.textContent = uvOn ? "Aktif" : "Mati";
+  if (monLid) monLid.textContent = lidClosed ? "Tertutup" : "Terbuka ⚠️";
+
+  if (espLiveBadge) {
+    espLiveBadge.textContent = modeLabel;
+    espLiveBadge.className = `status-pill monitor-pill ${modeLabel.includes("Bluetooth") ? "ble" : "online"}`;
+  }
+  if (connBadge) {
+    connBadge.className = "badge-conn online";
+    connBadge.textContent = modeLabel.includes("Bluetooth") ? "BLE" : "ESP32";
+  }
+  if (espStatusText) espStatusText.textContent = `Terhubung (${modeLabel})`;
+  if (btnEspUseResult) btnEspUseResult.disabled = false;
+}
+
+function stopWifiLive() {
+  if (wifiPollTimer) {
+    clearInterval(wifiPollTimer);
+    wifiPollTimer = null;
+  }
+  if (btnEspWifiLive) btnEspWifiLive.textContent = "📶 Hubungkan Wi-Fi";
+}
+
+async function pollEspWifiOnce() {
+  const url = localStorage.getItem(KEY_ESP_IP) || "http://192.168.4.1/data";
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("HTTP error");
+  const json = await res.json();
+  updateEspMonitor(json, "Wi-Fi Live");
+}
+
+btnEspWifiLive?.addEventListener("click", async () => {
+  if (wifiPollTimer) {
+    stopWifiLive();
+    if (espLiveBadge) {
+      espLiveBadge.textContent = "Offline";
+      espLiveBadge.className = "status-pill monitor-pill";
+    }
+    return;
+  }
+  try {
+    await pollEspWifiOnce();
+    btnEspWifiLive.textContent = "⏹ Putus Wi-Fi";
+    wifiPollTimer = setInterval(() => {
+      pollEspWifiOnce().catch(() => {
+        stopWifiLive();
+        if (espLiveBadge) {
+          espLiveBadge.textContent = "Terputus";
+          espLiveBadge.className = "status-pill monitor-pill";
+        }
+      });
+    }, 1500);
+  } catch {
+    const url = localStorage.getItem(KEY_ESP_IP) || "http://192.168.4.1/data";
+    alert(`Gagal terhubung ke Wi-Fi ESP32 (${url}).\nPastikan HP terhubung ke hotspot ESP32, atau gunakan koneksi Bluetooth (BLE).`);
+  }
+});
+
+btnEspBle?.addEventListener("click", async () => {
+  if (bleDevice?.gatt?.connected) {
+    bleDevice.gatt.disconnect();
+    btnEspBle.textContent = "🔵 Hubungkan Bluetooth";
+    if (espLiveBadge) {
+      espLiveBadge.textContent = "Offline";
+      espLiveBadge.className = "status-pill monitor-pill";
+    }
+    return;
+  }
+  if (!navigator.bluetooth) {
+    alert("Browser ini belum mendukung Web Bluetooth. Gunakan Chrome di Android atau Laptop (HTTPS), atau gunakan mode Wi-Fi.");
+    return;
+  }
+  try {
+    bleDevice = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [BLE_SERVICE_UUID] }],
+      optionalServices: [BLE_SERVICE_UUID],
+    });
+    bleDevice.addEventListener("gattserverdisconnected", () => {
+      btnEspBle.textContent = "🔵 Hubungkan Bluetooth";
+      if (espLiveBadge) {
+        espLiveBadge.textContent = "Offline";
+        espLiveBadge.className = "status-pill monitor-pill";
+      }
+    });
+    const server = await bleDevice.gatt.connect();
+    const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+    const char = await service.getCharacteristic(BLE_TX_CHAR_UUID);
+    await char.startNotifications();
+    char.addEventListener("characteristicvaluechanged", (ev) => {
+      const raw = new TextDecoder().decode(ev.target.value).trim();
+      try {
+        const parsed = JSON.parse(raw);
+        updateEspMonitor(parsed, "Bluetooth Live");
+      } catch {
+        const num = parseFloat(raw);
+        if (!Number.isNaN(num)) updateEspMonitor({ delta_v: num }, "Bluetooth Live");
+      }
+    });
+    btnEspBle.textContent = "⏹ Putus Bluetooth";
+    if (espLiveBadge) {
+      espLiveBadge.textContent = "Bluetooth Siap";
+      espLiveBadge.className = "status-pill monitor-pill ble";
+    }
+  } catch (err) {
+    if (err?.name !== "NotFoundError") {
+      alert(`Gagal menghubungkan Bluetooth: ${err?.message || err}`);
+    }
+  }
+});
+
+btnEspMonSim?.addEventListener("click", () => {
+  const mv = Number((90 + Math.random() * 480).toFixed(1));
+  updateEspMonitor({ delta_v: mv, uv_on: true, lid_closed: true }, "Simulasi Live");
+});
+
+btnEspUseResult?.addEventListener("click", () => {
+  if (!latestEspPayload) return;
+  const mv = latestEspPayload.delta_v;
+  const readings = Array.isArray(latestEspPayload.ulangan) && latestEspPayload.ulangan.length
+    ? latestEspPayload.ulangan
+    : [mv, mv, mv];
+  showRepeatAndResult(readings, `ESP32 (${latestEspMode || "Live"})`);
+});
+
 // Apply saved theme & preferences on startup
 applySettings(getSettings());
 syncHistoryFromBackend();

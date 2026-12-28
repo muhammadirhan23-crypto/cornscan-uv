@@ -1949,6 +1949,46 @@ select:focus {
 .ai-bar-fill.warn { background: var(--warn); }
 .ai-bar-fill.danger { background: var(--danger); }
 
+/* MONITOR ALAT ESP32 */
+.monitor-card {
+  border-left: 4px solid var(--accent);
+}
+
+.monitor-pill {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.monitor-pill.online {
+  background: var(--accent-dim);
+  color: var(--accent-dark);
+  border-color: rgba(46, 133, 78, 0.35);
+}
+
+[data-theme="dark"] .monitor-pill.online {
+  color: var(--accent);
+}
+
+.monitor-pill.ble {
+  background: rgba(59, 130, 246, 0.14);
+  color: #1d4ed8;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+[data-theme="dark"] .monitor-pill.ble {
+  color: #93c5fd;
+}
+
+.monitor-value-lg {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--accent-dark);
+}
+
+[data-theme="dark"] .monitor-value-lg {
+  color: var(--accent);
+}
+
 .tour-actions {
   display: flex;
   justify-content: space-between;
@@ -2561,6 +2601,46 @@ select:focus {
 
 .ai-bar-fill.warn { background: var(--warn); }
 .ai-bar-fill.danger { background: var(--danger); }
+
+/* MONITOR ALAT ESP32 */
+.monitor-card {
+  border-left: 4px solid var(--accent);
+}
+
+.monitor-pill {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.monitor-pill.online {
+  background: var(--accent-dim);
+  color: var(--accent-dark);
+  border-color: rgba(46, 133, 78, 0.35);
+}
+
+[data-theme="dark"] .monitor-pill.online {
+  color: var(--accent);
+}
+
+.monitor-pill.ble {
+  background: rgba(59, 130, 246, 0.14);
+  color: #1d4ed8;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+[data-theme="dark"] .monitor-pill.ble {
+  color: #93c5fd;
+}
+
+.monitor-value-lg {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--accent-dark);
+}
+
+[data-theme="dark"] .monitor-value-lg {
+  color: var(--accent);
+}
 
 .tour-actions {
   display: flex;
@@ -3288,6 +3368,46 @@ select:focus {
 
 .ai-bar-fill.warn { background: var(--warn); }
 .ai-bar-fill.danger { background: var(--danger); }
+
+/* MONITOR ALAT ESP32 */
+.monitor-card {
+  border-left: 4px solid var(--accent);
+}
+
+.monitor-pill {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.monitor-pill.online {
+  background: var(--accent-dim);
+  color: var(--accent-dark);
+  border-color: rgba(46, 133, 78, 0.35);
+}
+
+[data-theme="dark"] .monitor-pill.online {
+  color: var(--accent);
+}
+
+.monitor-pill.ble {
+  background: rgba(59, 130, 246, 0.14);
+  color: #1d4ed8;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+[data-theme="dark"] .monitor-pill.ble {
+  color: #93c5fd;
+}
+
+.monitor-value-lg {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--accent-dark);
+}
+
+[data-theme="dark"] .monitor-value-lg {
+  color: var(--accent);
+}
 
 .tour-actions {
   display: flex;
