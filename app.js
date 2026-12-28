@@ -721,6 +721,41 @@ btnCapture.addEventListener("click", async () => {
   }
 
   const data = wctx.getImageData(0, 0, w, h).data;
+
+  // --- VALIDASI KUALITAS FOTO (TOLAK FOTO GELAP / POLOS) ---
+  let lumSum = 0;
+  let lumSqSum = 0;
+  const totalPixels = w * h;
+  for (let i = 0; i < data.length; i += 4) {
+    const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    lumSum += lum;
+    lumSqSum += lum * lum;
+  }
+  const avgLum = totalPixels > 0 ? lumSum / totalPixels : 0;
+  const variance = totalPixels > 0 ? Math.max(0, lumSqSum / totalPixels - avgLum * avgLum) : 0;
+  const contrast = Math.sqrt(variance);
+
+  if (avgLum < 25) {
+    clearOverlay();
+    resultCard.classList.add("hidden");
+    repeatCard.classList.add("hidden");
+    showCornAlert(
+      "Foto Terlalu Gelap",
+      "Cahaya terlalu redup untuk dianalisis AI. Nyalakan pencahayaan / UV 365 nm dan arahkan kamera tepat ke sampel jagung."
+    );
+    return;
+  }
+  if (contrast < 10) {
+    clearOverlay();
+    resultCard.classList.add("hidden");
+    repeatCard.classList.add("hidden");
+    showCornAlert(
+      "Foto Tidak Jelas",
+      "Gambar terlihat polos atau kamera tertutup. Pastikan biji jagung terlihat jelas di dalam kotak scan."
+    );
+    return;
+  }
+
   overlayCanvas.width = w; overlayCanvas.height = h;
   const octx = overlayCanvas.getContext("2d");
   const overlayData = octx.createImageData(w, h);
