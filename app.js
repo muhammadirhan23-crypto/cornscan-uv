@@ -460,6 +460,78 @@ function renderDashboard() {
   document.getElementById("cntLow").textContent = low;
   document.getElementById("cntMid").textContent = mid;
   document.getElementById("cntHigh").textContent = high;
+  renderIntensityChart(list);
+}
+
+function isDemoSource(source) {
+  const s = String(source || "").toLowerCase();
+  return s.includes("simulasi") || s.includes("demo");
+}
+
+function renderIntensityChart(list) {
+  const canvas = document.getElementById("intensityChart");
+  const empty = document.getElementById("chartEmpty");
+  const summary = document.getElementById("chartSummary");
+  if (!canvas) return;
+  const recent = list.slice(0, 10).reverse();
+  if (summary) summary.textContent = `${recent.length} sampel terbaru`;
+  if (!recent.length) {
+    canvas.classList.add("hidden");
+    empty?.classList.remove("hidden");
+    return;
+  }
+  canvas.classList.remove("hidden");
+  empty?.classList.add("hidden");
+
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = canvas.clientWidth || 360;
+  const cssH = 165;
+  canvas.width = cssW * dpr;
+  canvas.height = cssH * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  const textCol = isDark ? "#93a4b8" : "#5f7065";
+  const gridCol = isDark ? "#2a3444" : "#dde3da";
+
+  const padL = 36, padR = 10, padT = 18, padB = 28;
+  const plotW = cssW - padL - padR;
+  const plotH = cssH - padT - padB;
+  const maxVal = Math.max(500, ...recent.map((r) => Number(r.intensityMv || 0)));
+
+  ctx.strokeStyle = gridCol;
+  ctx.lineWidth = 1;
+  ctx.font = "10px sans-serif";
+  ctx.fillStyle = textCol;
+  [0, 0.5, 1].forEach((f) => {
+    const y = padT + plotH * (1 - f);
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(cssW - padR, y);
+    ctx.stroke();
+    ctx.fillText(`${Math.round(maxVal * f)}`, 2, y + 3);
+  });
+
+  const step = plotW / recent.length;
+  const barW = Math.min(26, step * 0.58);
+  recent.forEach((item, i) => {
+    const mv = Number(item.intensityMv || 0);
+    const h = Math.max(3, (mv / maxVal) * plotH);
+    const x = padL + i * step + (step - barW) / 2;
+    const y = padT + plotH - h;
+    ctx.fillStyle = item.status === "TINGGI" ? "#d13844" : item.status === "SEDANG" ? "#d48a10" : "#2e854e";
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, y, barW, h, [4, 4, 0, 0]) : ctx.rect(x, y, barW, h);
+    ctx.fill();
+
+    ctx.fillStyle = textCol;
+    ctx.textAlign = "center";
+    ctx.fillText(`${Math.round(mv)}`, x + barW / 2, y - 4);
+    const lbl = String(item.id || "").slice(-6);
+    ctx.fillText(lbl, x + barW / 2, cssH - 8);
+  });
 }
 
 // --- SENSITIVITY ---
@@ -778,6 +850,22 @@ function saveResultToHistory(res) {
     .catch(() => {});
 }
 
+function buildCategoryReason(res) {
+  if (res.areaPct !== null && res.areaPct !== undefined) {
+    if (res.status === "TINGGI") {
+      return `Alasan kategori TINGGI: luas area pendaran BGYF ${res.areaPct}% (batas ≥ 5%) atau jumlah titik pendaran ${res.spots} titik (batas ≥ 12 titik).`;
+    }
+    if (res.status === "SEDANG") {
+      return `Alasan kategori SEDANG: luas area pendaran BGYF ${res.areaPct}% (rentang 1,2%–4,9%) atau jumlah titik ${res.spots} titik (rentang 4–11 titik).`;
+    }
+    return `Alasan kategori RENDAH: luas area pendaran BGYF ${res.areaPct}% (< 1,2%) dan jumlah titik pendaran ${res.spots} titik (< 4 titik).`;
+  }
+  const mv = Number(res.intensityMv || 0);
+  if (res.status === "TINGGI") return `Alasan kategori TINGGI: rerata intensitas ΔV terukur ${mv} mV (ambang batas ≥ 450 mV).`;
+  if (res.status === "SEDANG") return `Alasan kategori SEDANG: rerata intensitas ΔV terukur ${mv} mV (rentang 180–449 mV).`;
+  return `Alasan kategori RENDAH: rerata intensitas ΔV terukur ${mv} mV (di bawah ambang 180 mV).`;
+}
+
 function showResult(res) {
   lastResult = res;
   resultCard.classList.remove("hidden");
@@ -785,10 +873,34 @@ function showResult(res) {
   const sc = res.status === "TINGGI" ? "status-high" : res.status === "SEDANG" ? "status-mid" : "status-low";
   resultStatus.textContent = res.status;
   resultStatus.className = `status-pill ${sc}`;
-  resArea.textContent = res.areaPct !== null ? `${res.areaPct}%` : "—";
-  resSpots.textContent = res.spots !== null ? `${res.spots}` : "—";
+
+  const demo = isDemoSource(res.source);
+  const sourceBadge = document.getElementById("resultSourceBadge");
+  if (sourceBadge) {
+    sourceBadge.textContent = demo ? "DEMO / SIMULASI" : "REAL DEVICE";
+    sourceBadge.className = `source-badge ${demo ? "demo" : "real"}`;
+  }
+
+  const resultMeta = document.getElementById("resultMeta");
+  if (resultMeta) {
+    const dt = new Date(res.timestamp).toLocaleString("id-ID", {
+      day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
+    });
+    resultMeta.innerHTML = `<span>ID: <strong>${res.id}</strong></span><span>Operator: <strong>${res.operator || "Tamu"}</strong></span><span>Waktu: <strong>${dt}</strong></span>`;
+  }
+
+  resArea.textContent = res.areaPct !== null && res.areaPct !== undefined ? `${res.areaPct}%` : "—";
+  resSpots.textContent = res.spots !== null && res.spots !== undefined ? `${res.spots}` : "—";
   resIntensity.textContent = `${res.intensityMv} mV`;
+  const resCv = document.getElementById("resCv");
+  if (resCv) resCv.textContent = res.cvPct !== null && res.cvPct !== undefined ? `${res.cvPct}%` : "—";
   resHsv.textContent = res.hsv || "—";
+  const resMode = document.getElementById("resMode");
+  if (resMode) resMode.textContent = res.source || "—";
+
+  const resultReason = document.getElementById("resultReason");
+  if (resultReason) resultReason.textContent = buildCategoryReason(res);
+
   resultNote.textContent =
     res.status === "TINGGI"
       ? "Indikasi fluoresensi tinggi. Pisahkan sampel dan lanjutkan uji konfirmasi ELISA di laboratorium."
@@ -845,6 +957,26 @@ function renderHistory() {
   const corr = calcPearson(pairs);
   elisaStats.textContent = corr ? `r = ${corr.r.toFixed(2)} | R² = ${corr.r2.toFixed(2)}` : `r = — | R² = — (${pairs.length} data)`;
 
+  const testState = JSON.parse(localStorage.getItem(KEY_TESTS) || "{}");
+  const t3Done = !!testState.T3;
+  const calibPill = document.getElementById("calibStatusPill");
+  const calibSummary = document.getElementById("calibSummary");
+  if (calibSummary) {
+    calibSummary.textContent = `Kalibrasi T3: ${t3Done ? "Selesai" : "Belum"} • Uji ELISA: ${pairs.length}`;
+  }
+  if (calibPill) {
+    if (corr && corr.r >= 0.7) {
+      calibPill.textContent = "Tervalidasi ELISA ✓";
+      calibPill.className = "status-pill status-low";
+    } else if (pairs.length >= 2) {
+      calibPill.textContent = "Perlu Kalibrasi Ulang";
+      calibPill.className = "status-pill status-mid";
+    } else {
+      calibPill.textContent = "Belum Tervalidasi";
+      calibPill.className = "status-pill";
+    }
+  }
+
   const q = searchInput.value.trim().toLowerCase();
   const f = filterStatus.value;
   const filtered = list.filter((i) => {
@@ -864,6 +996,13 @@ function renderHistory() {
       const sc = item.status === "TINGGI" ? "status-high" : item.status === "SEDANG" ? "status-mid" : "status-low";
       const dateStr = new Date(item.timestamp).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
       const thumb = item.thumb ? `<img class="history-thumb" src="${item.thumb}" alt="${item.id}" />` : `<div class="history-thumb">⚡</div>`;
+      const demo = isDemoSource(item.source);
+      const metricsLine = [
+        `${item.intensityMv} mV`,
+        item.cvPct !== null && item.cvPct !== undefined ? `CV ${item.cvPct}%` : null,
+        item.areaPct !== null && item.areaPct !== undefined ? `BGYF ${item.areaPct}%` : null,
+        item.spots !== null && item.spots !== undefined ? `${item.spots} titik` : null,
+      ].filter(Boolean).join(" • ");
       return `
         <div class="history-item">
           <div class="history-main">
@@ -871,10 +1010,14 @@ function renderHistory() {
             <div class="history-info">
               <div class="history-top">
                 <span class="history-id">${item.id}</span>
-                <span class="status-pill ${sc}">${item.status}</span>
+                <div class="result-badges">
+                  <span class="source-badge ${demo ? "demo" : "real"}">${demo ? "DEMO" : "REAL"}</span>
+                  <span class="status-pill ${sc}">${item.status}</span>
+                </div>
               </div>
               <div class="history-meta">
-                ${item.intensityMv} mV • ${item.source} • Op: ${item.operator || "—"}<br/>${dateStr}
+                ${metricsLine}<br/>
+                ${item.source} • Op: ${item.operator || "—"} • ${dateStr}
               </div>
             </div>
           </div>
@@ -925,7 +1068,81 @@ btnExportCsv.addEventListener("click", () => {
   a.click();
 });
 
-btnPrintReport.addEventListener("click", () => window.print());
+btnPrintReport.addEventListener("click", () => {
+  const list = getHistory();
+  const reportEl = document.getElementById("printReportArea");
+  if (!reportEl) return window.print();
+
+  const pairs = list
+    .filter((i) => i.elisa !== undefined && i.elisa !== null && i.elisa !== "")
+    .map((i) => [Number(i.intensityMv), Number(i.elisa)]);
+  const corr = calcPearson(pairs);
+  const testState = JSON.parse(localStorage.getItem(KEY_TESTS) || "{}");
+  const nowStr = new Date().toLocaleString("id-ID", {
+    day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+  const highCount = list.filter((x) => x.status === "TINGGI").length;
+  const rowsHtml = list.length
+    ? list.map((r) => {
+        const dt = new Date(r.timestamp).toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        const modeTag = isDemoSource(r.source) ? "DEMO" : "REAL DEVICE";
+        return `
+          <tr>
+            <td><strong>${r.id}</strong></td>
+            <td>${dt}</td>
+            <td>${r.operator || "—"}</td>
+            <td>${modeTag}<br/><small>${r.source || "—"}</small></td>
+            <td>${r.intensityMv ?? "—"} mV</td>
+            <td>${r.cvPct !== null && r.cvPct !== undefined ? `${r.cvPct}%` : "—"}</td>
+            <td>${r.areaPct !== null && r.areaPct !== undefined ? `${r.areaPct}%` : "—"}</td>
+            <td>${r.spots !== null && r.spots !== undefined ? r.spots : "—"}</td>
+            <td>${r.elisa !== null && r.elisa !== undefined && r.elisa !== "" ? `${r.elisa} µg/kg` : "—"}</td>
+            <td><strong>${r.status}</strong></td>
+          </tr>
+        `;
+      }).join("")
+    : `<tr><td colspan="10" style="text-align:center;">Belum ada data pengukuran.</td></tr>`;
+
+  reportEl.innerHTML = `
+    <div class="rep-doc-head">
+      <div>
+        <h1>CornScan UV — Laporan Pemeriksaan Skrining Awal</h1>
+        <p style="font-size:11.5px;color:#555;">Deteksi Fluoresensi BGYF, AI, &amp; Sensor ESP32</p>
+      </div>
+      <div class="rep-doc-meta">
+        <div>Tanggal Cetak: <strong>${nowStr}</strong></div>
+        <div>Operator: <strong>${currentUser?.name || "Tamu"}</strong> (${currentUser?.role || "—"})</div>
+      </div>
+    </div>
+    <div class="rep-doc-summary">
+      <div class="rep-doc-box">Total Sampel<strong>${list.length}</strong></div>
+      <div class="rep-doc-box">Indikasi Tinggi<strong>${highCount}</strong></div>
+      <div class="rep-doc-box">Kalibrasi T3<strong>${testState.T3 ? "Selesai" : "Belum"}</strong></div>
+      <div class="rep-doc-box">Validasi ELISA<strong>${corr ? `r = ${corr.r.toFixed(2)}` : `${pairs.length} data`}</strong></div>
+    </div>
+    <table class="rep-doc-table">
+      <thead>
+        <tr>
+          <th>ID Sampel</th>
+          <th>Tanggal &amp; Waktu</th>
+          <th>Operator</th>
+          <th>Mode / Sumber</th>
+          <th>ΔV</th>
+          <th>CV</th>
+          <th>Luas BGYF</th>
+          <th>Titik</th>
+          <th>ELISA</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+    <div class="rep-doc-warn">
+      <strong>Peringatan Keamanan:</strong> Hasil pada laporan ini merupakan skrining awal respons fluoresensi BGYF dan klasifikasi visual AI, <strong>bukan pengukuran kadar aflatoksin pasti (µg/kg)</strong>. Sampel berisiko harus dikonfirmasi dengan uji laboratorium resmi (ELISA/HPLC) sebelum keputusan konsumsi atau pakan.
+    </div>
+  `;
+  window.print();
+});
 
 btnClearHistory.addEventListener("click", () => {
   if (confirm("Hapus semua riwayat?")) {

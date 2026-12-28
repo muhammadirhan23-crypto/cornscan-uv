@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0f14" />
   <title>CornScan UV — Skrining Aflatoksin</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=1.4.0" />
+  <link rel="stylesheet" href="styles.css?v=1.5.0" />
 </head>
 <body>
   <!-- LOGIN SCREEN (matches clean CORN-NIR mockup, no database) -->
@@ -185,6 +185,18 @@
 
         <div class="card">
           <div class="card-header">
+            <h3>Grafik Perkembangan Pengukuran</h3>
+            <span class="mono" id="chartSummary">0 sampel</span>
+          </div>
+          <p class="card-desc">Intensitas fluoresensi (ΔV mV) per sampel terbaru.</p>
+          <div class="chart-wrap">
+            <canvas id="intensityChart" height="165"></canvas>
+            <p class="muted-center hidden" id="chartEmpty">Belum ada data pengukuran untuk ditampilkan.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
             <h3>Koneksi Perangkat (ESP32)</h3>
             <span class="mono" id="espStatusText">Belum terhubung</span>
           </div>
@@ -325,10 +337,27 @@
         <div class="card result-card hidden" id="resultCard">
           <div class="card-header">
             <h3>Hasil Skrining Awal</h3>
-            <span class="status-pill" id="resultStatus">—</span>
+            <div class="result-badges">
+              <span class="source-badge" id="resultSourceBadge">REAL DEVICE</span>
+              <span class="status-pill" id="resultStatus">—</span>
+            </div>
+          </div>
+
+          <div class="result-meta" id="resultMeta">
+            <span>ID: —</span>
+            <span>Operator: —</span>
+            <span>Waktu: —</span>
           </div>
 
           <div class="metrics-grid">
+            <div class="metric-box">
+              <span class="metric-label">Tegangan (ΔV)</span>
+              <span class="metric-value" id="resIntensity">0 mV</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Koef. Variasi (CV)</span>
+              <span class="metric-value" id="resCv">—</span>
+            </div>
             <div class="metric-box">
               <span class="metric-label">Luas BGYF</span>
               <span class="metric-value" id="resArea">0.00%</span>
@@ -338,12 +367,12 @@
               <span class="metric-value" id="resSpots">0</span>
             </div>
             <div class="metric-box">
-              <span class="metric-label">Intensitas Relatif</span>
-              <span class="metric-value" id="resIntensity">0 mV</span>
-            </div>
-            <div class="metric-box">
               <span class="metric-label">Rerata H/S/V</span>
               <span class="metric-value small" id="resHsv">-</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Sumber Data</span>
+              <span class="metric-value small" id="resMode">—</span>
             </div>
           </div>
 
@@ -355,7 +384,11 @@
             <div id="aiBars" class="ai-bars"></div>
           </div>
 
+          <div class="result-reason" id="resultReason"></div>
           <p class="result-note" id="resultNote"></p>
+          <div class="safety-warn" id="resultSafetyWarn">
+            <strong>⚠️ Peringatan Keamanan:</strong> Hasil ini merupakan skrining awal respons fluoresensi BGYF / visual AI, <strong>bukan pengukuran kadar aflatoksin pasti (µg/kg)</strong>. Verifikasi dengan uji laboratorium (ELISA/HPLC) sebelum keputusan konsumsi atau pakan.
+          </div>
 
           <div class="btn-grid">
             <button class="btn btn-primary" id="btnSaveResult"><span>💾</span> Simpan Riwayat</button>
@@ -368,11 +401,15 @@
       <section id="tab-history" class="tab-panel">
         <div class="card">
           <div class="card-header">
-            <h3>Korelasi Uji ELISA (T6)</h3>
+            <h3>Kalibrasi &amp; Validasi ELISA (T3 &amp; T6)</h3>
+            <span class="status-pill" id="calibStatusPill">Belum Tervalidasi</span>
+          </div>
+          <div class="calib-meta">
             <span class="mono" id="elisaStats">r = — | R² = —</span>
+            <span class="mono" id="calibSummary">Kalibrasi T3: Belum • Uji ELISA: 0</span>
           </div>
           <p class="card-desc">
-            Isi nilai <strong>ELISA (µg/kg)</strong> pada riwayat sampel di bawah untuk menghitung korelasi otomatis terhadap respons alat (target awal <code>r ≥ 0.7</code>).
+            Isi nilai <strong>ELISA (µg/kg)</strong> pada riwayat sampel di bawah untuk memvalidasi korelasi alat (target awal <code>r ≥ 0.7</code>).
           </p>
         </div>
 
@@ -381,7 +418,7 @@
             <h3>Riwayat Pengukuran</h3>
             <div class="header-actions">
               <button class="btn btn-sm btn-secondary" id="btnExportCsv">⬇ CSV</button>
-              <button class="btn btn-sm btn-secondary" id="btnPrintReport">🖨 Cetak</button>
+              <button class="btn btn-sm btn-primary" id="btnPrintReport">📄 Laporan PDF</button>
               <button class="btn btn-sm btn-danger" id="btnClearHistory">Hapus</button>
             </div>
           </div>
@@ -635,8 +672,11 @@
     </div>
   </div>
 
+  <!-- PRINTABLE PDF REPORT SECTION -->
+  <section id="printReportArea" class="print-report" aria-hidden="true"></section>
+
   <canvas id="workCanvas" hidden></canvas>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.7.4/dist/tf.min.js"></script>
-  <script src="app.js?v=1.4.0"></script>
+  <script src="app.js?v=1.5.0"></script>
 </body>
 </html>
