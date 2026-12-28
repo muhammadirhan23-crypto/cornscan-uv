@@ -28,12 +28,12 @@
 
       <p id="authMessage" class="auth-message hidden" style="font-size:12.5px;padding:9px 12px;border-radius:10px;background:#fdebec;color:#b42330;border:1px solid #f5c2c7;text-align:center;"></p>
 
-      <form id="loginForm" class="login-form">
+      <form id="loginForm" class="login-form" autocomplete="on">
         <div class="field">
           <label for="loginUsername">Username / ID Penguji</label>
           <div class="input-icon-wrap">
             <span class="input-ic">✉️</span>
-            <input type="text" id="loginUsername" value="irhan" placeholder="irhan" required />
+            <input type="text" id="loginUsername" name="username" autocomplete="username" value="irhan" placeholder="irhan" required />
           </div>
         </div>
 
@@ -41,7 +41,7 @@
           <label for="loginPin">Kata Sandi</label>
           <div class="input-icon-wrap">
             <span class="input-ic">🔒</span>
-            <input type="password" id="loginPin" placeholder="••••••••••" required />
+            <input type="password" id="loginPin" name="password" autocomplete="current-password" placeholder="••••••••••" required />
             <button type="button" class="toggle-pw" id="btnTogglePw" aria-label="Tampilkan sandi">👁️</button>
           </div>
         </div>
