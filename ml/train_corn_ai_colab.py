@@ -65,3 +65,16 @@ print("Selesai download semua file dataset!")
 #
 # Download file hasil export (best.onnx atau folder best_web_model/)
 # lalu taruh di c:\corn-aflatoxin-scanner\model\ untuk disambungkan ke app.js.
+
+# ==================== TAMBAHAN WAJIB UNTUK AKURASI MAKSIMAL ====================
+# 1. Tambahkan folder kelas "bukan_jagung" (50-150 foto):
+#    - Foto gelap / ruangan redup / kamera tertutup
+#    - Foto meja, lantai, tangan, kertas, atau benda selain jagung
+# 2. Tambahkan folder foto "uv_365nm" asli dari alat kotak UV CornScan:
+#    - Jagung sehat di bawah UV 365 nm
+#    - Jagung berjamur / BGYF positif di bawah UV 365 nm
+# 3. Saat melatih ulang (Teachable Machine atau Colab), sertakan minimal 4 kelas:
+#    - Jagung dalam kondisi sehat
+#    - Jagung dengan indikasi pertumbuhan jamur
+#    - Jagung dengan indikasi kerusakan akibat bakteri
+#    - Bukan jagung / Foto gelap / Tidak jelas

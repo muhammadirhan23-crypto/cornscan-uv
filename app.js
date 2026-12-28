@@ -847,6 +847,13 @@ btnCapture.addEventListener("click", async () => {
     renderAiStatus(aiError || "Model AI tidak mengembalikan hasil.", true);
   }
   const topAi = aiPredictions ? [...aiPredictions].sort((a, b) => b.probability - a.probability)[0] : null;
+  if (topAi && topAi.probability < 0.55) {
+    const pct = (topAi.probability * 100).toFixed(1);
+    showCornAlert(
+      "Hasil AI Kurang Yakin",
+      `Tingkat keyakinan tertinggi hanya ${pct}% (${topAi.className}). Pastikan objek di dalam kotak scan adalah jagung dengan pencahayaan jelas (bukan benda lain atau foto blur).`
+    );
+  }
   showResult({
     id: sampleIdInput.value.trim() || `JGG-${Date.now().toString().slice(-4)}`,
     timestamp: new Date().toISOString(),
