@@ -681,6 +681,29 @@
     </div>
   </div>
 
+  <!-- CORN LOADING OVERLAY -->
+  <div id="cornLoader" class="corn-loader hidden" role="status" aria-live="polite">
+    <div class="corn-loader-card">
+      <div class="corn-loader-icon">🌽</div>
+      <div class="corn-loader-ring"></div>
+      <p id="cornLoaderText">Memuat CornScan UV...</p>
+    </div>
+  </div>
+
+  <!-- CORN CONFIRM MODAL (Keluar & Ganti Operator) -->
+  <div id="cornModal" class="corn-modal hidden" role="dialog" aria-modal="true" aria-labelledby="cornModalTitle">
+    <div class="corn-modal-backdrop" id="cornModalBackdrop"></div>
+    <div class="corn-modal-card">
+      <div class="corn-modal-badge">🌽</div>
+      <h3 id="cornModalTitle">Keluar &amp; Ganti Operator?</h3>
+      <p id="cornModalDesc">Anda akan kembali ke halaman login untuk berganti akun operator.</p>
+      <div class="corn-modal-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="cornModalCancel">Batal</button>
+        <button type="button" class="btn btn-primary btn-sm" id="cornModalConfirm">Ya, Keluar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- PRINTABLE PDF REPORT SECTION -->
   <section id="printReportArea" class="print-report" aria-hidden="true"></section>
 

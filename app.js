@@ -404,13 +404,66 @@ btnBackToLogin?.addEventListener("click", (e) => {
   setAuthMode("login");
 });
 
-function handleLogout() {
-  if (confirm("Keluar dan ganti operator?")) {
-    localStorage.removeItem(KEY_USER);
-    stopCamera();
-    appShell.classList.add("hidden");
-    loginScreen.classList.remove("hidden");
+const cornLoader = document.getElementById("cornLoader");
+const cornLoaderText = document.getElementById("cornLoaderText");
+const cornModal = document.getElementById("cornModal");
+const cornModalBackdrop = document.getElementById("cornModalBackdrop");
+const cornModalTitle = document.getElementById("cornModalTitle");
+const cornModalDesc = document.getElementById("cornModalDesc");
+const cornModalCancel = document.getElementById("cornModalCancel");
+const cornModalConfirm = document.getElementById("cornModalConfirm");
+
+function showCornLoader(msg = "Memuat CornScan UV...") {
+  if (cornLoaderText) cornLoaderText.textContent = msg;
+  cornLoader?.classList.remove("hidden");
+}
+
+function hideCornLoader() {
+  cornLoader?.classList.add("hidden");
+}
+
+function showCornConfirm({ title, desc, confirmText = "Ya, Lanjutkan", onConfirm }) {
+  if (!cornModal) {
+    if (confirm(title)) onConfirm?.();
+    return;
   }
+  if (cornModalTitle) cornModalTitle.textContent = title;
+  if (cornModalDesc) cornModalDesc.textContent = desc;
+  if (cornModalConfirm) cornModalConfirm.textContent = confirmText;
+  cornModal.classList.remove("hidden");
+
+  const close = () => {
+    cornModal.classList.add("hidden");
+    cornModalCancel?.removeEventListener("click", onCancel);
+    cornModalBackdrop?.removeEventListener("click", onCancel);
+    cornModalConfirm?.removeEventListener("click", onOk);
+  };
+  const onCancel = () => close();
+  const onOk = () => {
+    close();
+    onConfirm?.();
+  };
+  cornModalCancel?.addEventListener("click", onCancel);
+  cornModalBackdrop?.addEventListener("click", onCancel);
+  cornModalConfirm?.addEventListener("click", onOk);
+}
+
+function handleLogout() {
+  showCornConfirm({
+    title: "Keluar & Ganti Operator?",
+    desc: "Anda akan kembali ke halaman login untuk berganti akun operator.",
+    confirmText: "Ya, Keluar",
+    onConfirm: () => {
+      showCornLoader("Mengganti operator...");
+      setTimeout(() => {
+        localStorage.removeItem(KEY_USER);
+        stopCamera();
+        appShell.classList.add("hidden");
+        loginScreen.classList.remove("hidden");
+        hideCornLoader();
+      }, 450);
+    },
+  });
 }
 
 btnLogout?.addEventListener("click", handleLogout);
@@ -713,6 +766,7 @@ btnCapture.addEventListener("click", async () => {
   btnCapture.disabled = true;
   btnCapture.innerHTML = "<span>⏳</span> Menganalisis AI...";
   renderAiStatus("Memuat model AI dan menganalisis gambar jagung...");
+  showCornLoader("Menganalisis gambar jagung dengan AI...");
   try {
     aiPredictions = await predictWithAi(workCanvas);
   } catch (err) {
@@ -720,6 +774,7 @@ btnCapture.addEventListener("click", async () => {
     aiError = err?.message || String(err);
     console.error("AI error:", err);
   } finally {
+    hideCornLoader();
     btnCapture.disabled = false;
     btnCapture.innerHTML = origBtnHtml;
   }

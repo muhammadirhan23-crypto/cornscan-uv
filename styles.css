@@ -3895,3 +3895,123 @@ select:focus {
   gap: 8px;
   margin-top: 2px;
 }
+
+/* --- CORN LOADER OVERLAY --- */
+.corn-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(11, 15, 20, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.corn-loader.hidden { display: none; }
+.corn-loader-card {
+  position: relative;
+  background: #ffffff;
+  color: #163024;
+  border-radius: 22px;
+  padding: 28px 34px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.corn-loader-icon {
+  font-size: 46px;
+  line-height: 1;
+  animation: cornBounce 1.1s ease-in-out infinite;
+}
+.corn-loader-ring {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid rgba(26, 94, 58, 0.18);
+  border-top-color: #1a5e3a;
+  animation: cornSpin 0.8s linear infinite;
+}
+.corn-loader-card p {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #1a5e3a;
+}
+@keyframes cornBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-7px) scale(1.08); }
+}
+@keyframes cornSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* --- CORN CONFIRM MODAL --- */
+.corn-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.corn-modal.hidden { display: none; }
+.corn-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 15, 20, 0.62);
+  backdrop-filter: blur(5px);
+}
+.corn-modal-card {
+  position: relative;
+  z-index: 1;
+  background: #ffffff;
+  color: #163024;
+  border-radius: 22px;
+  padding: 26px 24px 22px;
+  width: 100%;
+  max-width: 330px;
+  text-align: center;
+  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(26, 94, 58, 0.14);
+  animation: cornModalPop 0.2s ease-out;
+}
+.corn-modal-badge {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fff6d6 0%, #e5f5ea 100%);
+  border: 2px solid #f0c94d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  box-shadow: 0 6px 16px rgba(240, 201, 77, 0.28);
+}
+.corn-modal-card h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #143625;
+}
+.corn-modal-card p {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #52635a;
+}
+.corn-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@keyframes cornModalPop {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
