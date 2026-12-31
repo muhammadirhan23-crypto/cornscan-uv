@@ -1714,7 +1714,7 @@ const espLiveBadge = document.getElementById("espLiveBadge");
 const monDeltaV = document.getElementById("monDeltaV");
 const monRisk = document.getElementById("monRisk");
 const monUv = document.getElementById("monUv");
-const monLid = document.getElementById("monLid");
+const monTempHum = document.getElementById("monTempHum");
 const monAiStatus = document.getElementById("monAiStatus");
 const monAiDetail = document.getElementById("monAiDetail");
 const btnEspWifiLive = document.getElementById("btnEspWifiLive");
@@ -1758,20 +1758,32 @@ function updateEspMonitor(payload, modeLabel = "Live") {
   const mv = Number(payload?.delta_v ?? 0);
   const risk = mv >= 450 ? "TINGGI" : mv >= 180 ? "SEDANG" : "RENDAH";
   const uvOn = payload?.uv_on !== undefined ? !!payload.uv_on : true;
-  const lidClosed = payload?.lid_closed !== undefined ? !!payload.lid_closed : true;
+  const temp = payload?.suhu ?? payload?.temp ?? payload?.temperature ?? null;
+  const hum = payload?.kelembapan ?? payload?.humidity ?? payload?.hum ?? null;
 
   latestEspPayload = {
     delta_v: Number(mv.toFixed(1)),
     ulangan: Array.isArray(payload?.ulangan) ? payload.ulangan : null,
     uv_on: uvOn,
-    lid_closed: lidClosed,
+    temp,
+    hum,
   };
   latestEspMode = modeLabel;
 
   if (monDeltaV) monDeltaV.textContent = `${mv.toFixed(1)} mV`;
   if (monRisk) monRisk.textContent = risk;
   if (monUv) monUv.textContent = uvOn ? "Aktif" : "Mati";
-  if (monLid) monLid.textContent = lidClosed ? "Tertutup" : "Terbuka ⚠️";
+  if (monTempHum) {
+    if (temp !== null && hum !== null) {
+      monTempHum.textContent = `${Number(temp).toFixed(1)}°C / ${Number(hum).toFixed(0)}%`;
+    } else if (temp !== null) {
+      monTempHum.textContent = `${Number(temp).toFixed(1)}°C`;
+    } else if (hum !== null) {
+      monTempHum.textContent = `${Number(hum).toFixed(0)}%`;
+    } else {
+      monTempHum.textContent = "—";
+    }
+  }
 
   if (espLiveBadge) {
     espLiveBadge.textContent = modeLabel;
@@ -1883,7 +1895,9 @@ btnEspBle?.addEventListener("click", async () => {
 
 btnEspMonSim?.addEventListener("click", () => {
   const mv = Number((90 + Math.random() * 480).toFixed(1));
-  updateEspMonitor({ delta_v: mv, uv_on: true, lid_closed: true }, "Simulasi Live");
+  const temp = Number((26 + Math.random() * 8).toFixed(1));
+  const hum = Math.round(55 + Math.random() * 30);
+  updateEspMonitor({ delta_v: mv, uv_on: true, temp, hum }, "Simulasi Live");
 });
 
 btnEspAiCheck?.addEventListener("click", () => {
